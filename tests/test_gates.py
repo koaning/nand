@@ -18,3 +18,19 @@ def test_gates_module():
         assert (Mux16(a, b, 0), Mux16(a, b, 1)) == (a, b)
         assert Add16(a, b) == (a + b) & 0xFFFF
         assert Inc16(a) == (a + 1) & 0xFFFF
+
+
+def test_alu_and_memory_chips_are_importable():
+    from nand.gates import ALU, ALU_OPS, PC, RAM8, Register, control
+
+    for name, (_, python) in ALU_OPS.items():
+        for x, y in [(17, 3), (3, 17), (0, 0xFFFF)]:
+            got = ALU(x, y, **control(name))
+            assert got.out == python(x, y) & 0xFFFF, name
+    r = Register.sim()
+    assert [r.step(x=5, load=1), r.step(x=9, load=0)] == [5, 5]
+    ram = RAM8.sim()
+    ram.step(x=42, load=1, address=3)
+    assert ram.peek(load=0, address=3) == 42 and ram.peek(address=2) == 0
+    pc = PC.sim()
+    assert [int(pc.step(inc=1)) for _ in range(3)] == [1, 2, 3]
