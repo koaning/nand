@@ -10,7 +10,7 @@ const el = (tag, attrs = {}, parent) => {
 // lines (top + k*G) and ENTER a part on half grid lines (top + (k+0.5)*G). So two
 // different wires can never run along the same horizontal line in a channel, and a
 // junction dot can never be mistaken for a crossing.
-const G = 22, BOX_W = 76, IO_W = 28, LANE = 16, MIN_GAP = 56;
+const G = 22, BOX_W = 76, IO_W = 28, LANE = 16, DENSE_LANE = 11, MIN_GAP = 56;
 
 // Parts with several outputs (or >2 inputs) get a header row for their name, so the
 // pin labels don't collide with it.
@@ -96,13 +96,17 @@ function layout(graph) {
     sg.lane = lanes[g].get(sg.wire) || lanes[g].set(sg.wire, { ys: [] }).get(sg.wire);
   }
 
-  // 3. x: channels widen when they hold many lanes
+  // 3. x: channels widen when they hold many lanes. This is a first guess with a lane for
+  //    every wire; once the heights are known (step 5) only wires that actually turn get one.
   const colW = cols.map((ns) => Math.max(...ns.map(w)));
   const gapW = lanes.map((m) => Math.max(MIN_GAP, (m.size + 1) * LANE));
   // room on the left for the longest input name, on the right for the longest output name
   const labelW = (kind) => 8 * Math.max(0, ...nodes.filter((n) => n.kind === kind).map((n) => (n.label || "").length));
   const colX = [Math.max(40, labelW("in") + 14)];
-  for (let c = 1; c < ncols; c++) colX[c] = colX[c - 1] + colW[c - 1] + gapW[c - 1];
+  const placeColumnsX = () => {
+    for (let c = 1; c < ncols; c++) colX[c] = colX[c - 1] + colW[c - 1] + gapW[c - 1];
+  };
+  placeColumnsX();
 
   // 4. y. Goals, in order: wires as straight as possible, groups vertically centred on what
   //    they connect to, everything on the grid.
@@ -295,13 +299,29 @@ function layout(graph) {
     n.step = arrivals.some((a) => a.col === n.col + 1 && a.wire !== wire && Math.abs(a.y - y) < 1);
   }
   for (const sg of segs) {
+    const ya = xy(sg.src, "out").y;
+    sg.lane.ys.push(ya, xy(sg.dst, "in").y);
+    sg.lane.sortY ??= ya;
+  }
+  // A wire that runs dead straight through a channel never uses its lane, so only the
+  // wires that turn count towards the channel's width. Then the columns move to match.
+  const turns = (l) => Math.max(...l.ys) - Math.min(...l.ys) > 1e-6;
+  // Very crowded channels pack their lanes a little closer.
+  lanes.forEach((m, g) => {
+    const k = [...m.values()].filter(turns).length;
+    gapW[g] = Math.max(MIN_GAP, (k + 1) * (k > 10 ? DENSE_LANE : LANE));
+  });
+  placeColumnsX();
+  for (const p of Object.values(pos)) {
+    const c = p.n.col;
+    p.x = colX[c] + (p.n.kind === "part" ? (colW[c] - w(p.n)) / 2 : 0);
+  }
+  for (const sg of segs) {
     sg.a = xy(sg.src, "out");
     sg.b = xy(sg.dst, "in");
-    sg.lane.ys.push(sg.a.y, sg.b.y);
-    sg.lane.sortY ??= sg.a.y;
   }
   lanes.forEach((m, g) => {
-    [...m.values()].sort((p, q) => p.sortY - q.sortY)
+    [...m.values()].filter(turns).sort((p, q) => p.sortY - q.sortY)
       .forEach((l, i, arr) => { l.x = colX[g] + colW[g] + ((i + 1) * gapW[g]) / (arr.length + 1); });
   });
   const routes = segs.map((sg) => ({
@@ -362,7 +382,7 @@ function layout(graph) {
 function render({ model, el: root }) {
   root.classList.add("nand-view");
   root.innerHTML = `
-    <div class="nv-head"><span class="nv-crumbs"></span><span class="nv-meta"></span></div>
+    <div class="nv-head"><span class="nv-crumbs"></span><span><button class="nv-zoom"></button><span class="nv-meta"></span></span></div>
     <div class="nv-body">
       <div class="nv-diagram"></div>
       <div class="nv-table"></div>
@@ -415,6 +435,22 @@ function render({ model, el: root }) {
     const dffs = model.get("dff_count");
     meta.textContent = `${model.get("nand_count")} Nand` + (dffs ? ` · ${dffs} DFF` : "");
   }
+
+  // A diagram wider than the page is shrunk to fit, so nothing scrolls sideways. The
+  // zoom button (only shown then) switches to full size, scrolling inside the diagram.
+  const zoomBtn = root.querySelector(".nv-zoom");
+  let fullSize = false;
+  zoomBtn.onclick = () => { fullSize = !fullSize; applyZoom(); };
+  function applyZoom() {
+    const svg = diag.querySelector("svg");
+    if (!svg) return;
+    svg.style.maxWidth = fullSize ? "none" : "100%";
+    svg.style.height = fullSize ? "" : "auto";
+    const tooWide = Number(svg.getAttribute("width")) > diag.clientWidth + 1;
+    zoomBtn.style.display = tooWide ? "" : "none";
+    zoomBtn.textContent = fullSize ? "fit to width" : "full size";
+  }
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(applyZoom).observe(root);
 
   let lastOpen = 0;
   function drawDiagram() {
@@ -638,7 +674,7 @@ function render({ model, el: root }) {
     if (rows.length) table.appendChild(t);
   }
 
-  const all = () => { stop(); drawCrumbs(); drawDiagram(); drawTable(); drawBuses(); drawClock(); };
+  const all = () => { stop(); drawCrumbs(); drawDiagram(); drawTable(); drawBuses(); drawClock(); applyZoom(); };
   all();
   model.on("change:graph", all);
   model.on("change:crumbs", drawCrumbs);
@@ -646,7 +682,7 @@ function render({ model, el: root }) {
   model.on("change:dff_count", () => { drawCrumbs(); drawClock(); });
   model.on("change:time", drawClock);
   model.on("change:history", drawTable);
-  model.on("change:wire_values", () => { drawDiagram(); drawTable(); syncBuses(); });
+  model.on("change:wire_values", () => { drawDiagram(); applyZoom(); drawTable(); syncBuses(); });
   model.on("change:values", () => { drawTable(); syncBuses(); });
   model.on("change:rows", () => { drawTable(); drawBuses(); });
 }

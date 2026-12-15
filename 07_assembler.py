@@ -36,8 +36,8 @@ def _(mo):
     instruction numbers counted by hand in the comments. That's fine for ten lines. For
     anything longer, two things hurt:
 
-    - **Jumps.** `JUMPZ 12` only works as long as the instruction it means really is number
-      12. Add one line near the top and every jump below it has to be fixed by hand.
+    - **Jumps.** `JUMPZ 12` only works as long as the instruction it means really is
+      number 12. Add one line near the top and every jump below it has to be fixed by hand.
     - **Addresses.** `STORE 2` doesn't say what `RAM[2]` is *for*. You have to remember
       that 2 is where the constant 1 lives.
 
@@ -133,14 +133,13 @@ def _():
 
 @app.cell
 def _(mo, split_line, total_text):
-    mo.md(
-        "| line | label | words |\n|:---|:---|:---|\n"
-        + "\n".join(
-            f"| `{line.strip()}` | {label or ''} | {words} |"
-            for line in total_text.strip().splitlines()[:12]
-            for label, words in [split_line(line)]
-        )
-    )
+    _rows = [
+        f"| `{line.strip()}` | {label or ''} | {words} |"
+        for line in total_text.strip().splitlines()[:12]
+        for label, words in [split_line(line)]
+    ]
+    _head = "| line | label | words |\n|:---|:---|:---|\n"
+    mo.hstack([mo.md(_head + "\n".join(_rows[:6])), mo.md(_head + "\n".join(_rows[6:]))], justify="start", gap=2, align="start")
 
 
 @app.cell(hide_code=True)
@@ -209,8 +208,9 @@ def _(AssemblyError, define, split_line):
 
 
 @app.cell
-def _(first_pass, total_text):
-    first_pass(enumerate(total_text.splitlines(), start=1))
+def _(first_pass, mo, total_text):
+    _names, _labels = first_pass(enumerate(total_text.splitlines(), start=1))
+    mo.md(f"`names`: `{_names}`  \n`labels`: `{_labels}`")
 
 
 @app.cell(hide_code=True)
@@ -311,16 +311,19 @@ def _(AssemblyError, assemble, mo):
             return str(error)
         return "no mistake found"
 
-    mo.vstack([
-        mo.md(f"`{_text.replace(chr(10), ' ⏎ ')}`\n```\n{error_of(_text)}\n```")
-        for _text in [
-            "ADD 1\nSTOR 5",
-            "loop: LOAD x\nJUMP lop",
-            "SET 5000",
-            "a: SET 1\na: SET 2",
-            "load = 3",
-        ]
-    ])
+    mo.md(
+        "| program (⏎ is a new line) | what the assembler says |\n|:---|:---|\n"
+        + "\n".join(
+            f"| `{_text.replace(chr(10), ' ⏎ ')}` | `{error_of(_text).splitlines()[0]}` |"
+            for _text in [
+                "ADD 1\nSTOR 5",
+                "loop: LOAD x\nJUMP lop",
+                "SET 5000",
+                "a: SET 1\na: SET 2",
+                "load = 3",
+            ]
+        )
+    )
     return
 
 
@@ -330,9 +333,9 @@ def _(mo):
     ## Try it
 
     Edit the program below. It is assembled as you type, then run on the reference
-    machine. The first table shows each instruction next to the number it became. The
-    second shows where every name ended up and what's in RAM there when the program
-    stops.
+    machine. Next to it, the first tab shows each instruction next to the number it
+    became. The second shows where every name ended up and what's in RAM there when the
+    program stops.
 
     The program is the list sum from the instructions notebook, now with names. It also
     puts its own ten numbers in RAM first, using a pointer, so it needs no input.
@@ -386,7 +389,6 @@ done:   JUMP done
         language="python",
         min_height=300,
     )
-    editor
     return (editor,)
 
 
@@ -405,7 +407,7 @@ def _(AssemblyError, Machine, decode, editor, first_pass, mo, second_pass, split
             if words and not (len(words) == 3 and words[1] == "="):
                 name, a = decode(program[number])
                 b = format(program[number], "016b")
-                rows.append(f"| {number} | `{line.split('#')[0].strip()}` | `{name} {a}` | `{b[:4]} {b[4:]}` |")
+                rows.append([number, line.split("#")[0].strip(), f"{name} {a}", f"{b[:4]} {b[4:]}"])
                 number += 1
         m = Machine(program)
         try:
@@ -415,19 +417,30 @@ def _(AssemblyError, Machine, decode, editor, first_pass, mo, second_pass, split
             ran = f"{error}"
         everything = {n: (v, "label" if n in labels else "name") for n, v in names.items()}
         everything |= {n: (v, "variable") for n, v in variables.items()}
-        named = "\n".join(
-            f"| `{n}` | {kind} | {v} | {m.ram[v] if kind != 'label' else ''} |"
-            for n, (v, kind) in everything.items()
-        )
+        named = [[n, kind, v, m.ram[v] if kind != "label" else ""] for n, (v, kind) in everything.items()]
         return mo.vstack([
             mo.md(ran),
-            mo.hstack([
-                mo.md("| # | line | as numbers | in ROM |\n|---|:---|:---|:---|\n" + "\n".join(rows)),
-                mo.md("| name | kind | stands for | RAM there at the end |\n|:---|:---|---|---|\n" + named),
-            ], align="start", gap=2),
+            mo.ui.tabs({
+                "instructions": small_table(["#", "line", "as numbers", "in ROM"], rows),
+                "names": small_table(["name", "kind", "stands for", "RAM there at the end"], named),
+            }),
         ])
 
-    listing(editor.value)
+    def small_table(cols, rows):
+        """A table with tight rows, so it is about as tall as the program beside it."""
+        from html import escape
+
+        cell = "padding:0 10px;line-height:1.45;text-align:left;white-space:nowrap"
+        head = "".join(f"<th style='{cell};border-bottom:1px solid #ccc'>{c}</th>" for c in cols)
+        body = "".join(
+            "<tr>" + "".join(f"<td style='{cell}'>{escape(str(v))}</td>" for v in r) + "</tr>" for r in rows
+        )
+        return mo.Html(
+            f"<table style='border-collapse:collapse;font:13px ui-monospace,monospace'>"
+            f"<tr>{head}</tr>{body}</table>"
+        )
+
+    mo.hstack([editor, listing(editor.value)], widths=[2, 3], gap=1.5, align="start")
     return
 
 

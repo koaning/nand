@@ -105,10 +105,9 @@ def _(Bit, Bus, DMux, DMux8Way, chip):
 
 @app.cell
 def _(DMux16Way, INSTRUCTIONS, mo):
-    mo.md(
-        "| instruction | code | the 16 wires (wire 0 on the right) |\n|---|---|---|\n"
-        + "\n".join(f"| `{n}` | `{c:04b}` | `{DMux16Way(1, c)!r}` |" for n, (c, _, _) in INSTRUCTIONS.items())
-    )
+    _rows = [f"| `{n}` | `{c:04b}` | `{DMux16Way(1, c)!r}` |" for n, (c, _, _) in INSTRUCTIONS.items()]
+    _head = "| instruction | code | the 16 wires (wire 0 on the right) |\n|---|---|---|\n"
+    mo.hstack([mo.md(_head + "\n".join(_rows[:7])), mo.md(_head + "\n".join(_rows[7:]))], justify="start", gap=3, align="start")
 
 
 @app.cell(hide_code=True)
@@ -305,11 +304,11 @@ def _(ALU, And, Bit, Bus, DFF, Decoder, Mux16, Not, Or, PC, Register, Wire, chip
 
 
 @app.cell
-def _(CPU, Decoder):
-    {
-        "CPU": (CPU.nand_count(), CPU.dff_count()),
-        "of which the decoder": (Decoder.nand_count(), Decoder.dff_count()),
-    }
+def _(CPU, Decoder, mo):
+    mo.md(
+        f"The CPU: **{CPU.nand_count()}** `Nand`s and **{CPU.dff_count()}** `DFF`s. "
+        f"Of those, the decoder: {Decoder.nand_count()} `Nand`s and {Decoder.dff_count()} `DFF`s."
+    )
 
 
 @app.cell(hide_code=True)
@@ -396,7 +395,8 @@ def _(mo):
     ## Running a program on the chips
 
     The list sum from the last notebook, with ten numbers in `RAM[200]` to `RAM[209]`.
-    Each row is one tick. Look for the `LOADP 50` rows: it shows up twice in a row. On its
+    Each row is one tick; the slider picks which ticks the table shows. Look for the
+    `LOADP 50` rows: it shows up twice in a row. On its
     first tick the CPU sends address 50 and gets the pointer; on its second tick it sends
     the pointer as the address and gets the number. Only then does the PC move on.
 
@@ -422,14 +422,24 @@ def _(Computer, PROGRAMS, decode, mo):
                  "address": address, "accumulator": c.acc, "next #": c.pc}
                 | {f"RAM[{w}]": c.ram[w] for w in watch}
             )
+        return rows
+
+    def tick_table(rows):
         cols = list(rows[0])
         return mo.md(
             "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
             + "\n".join("| " + " | ".join(str(r[col]) for col in cols) + " |" for r in rows)
         )
 
-    tick_trace(PROGRAMS["sum_list"], [0] * 200 + [3, 1, 4, 1, 5, 9, 2, 6, 5, 3], ticks=24, watch=[50, 51])
-    return
+    sum_ticks = tick_trace(PROGRAMS["sum_list"], [0] * 200 + [3, 1, 4, 1, 5, 9, 2, 6, 5, 3], ticks=40, watch=[50, 51])
+    tick_slider = mo.ui.slider(8, len(sum_ticks), value=13, label="table up to tick", show_value=True, full_width=True)
+    tick_slider
+    return sum_ticks, tick_slider, tick_table
+
+
+@app.cell
+def _(sum_ticks, tick_slider, tick_table):
+    tick_table(sum_ticks[tick_slider.value - 8:tick_slider.value])
 
 
 @app.cell

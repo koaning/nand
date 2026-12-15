@@ -75,11 +75,6 @@ def _(mo):
     The last two, `LOADP` and `STOREP`, use a **pointer** (that's the P): a number in RAM
     that is used as an address. They get their own section further down, where they're
     needed.
-
-    The third column says what the ALU has to compute for each one. In every instruction
-    the ALU's `x` input is the accumulator and its `y` input is the value read from RAM (for
-    `SET`, the number itself). These are rows of the table in the ALU notebook, which is
-    how the next notebook will turn instructions into control bits.
     """)
 
 
@@ -106,13 +101,21 @@ def _():
 
 @app.cell(hide_code=True)
 def _(INSTRUCTIONS, mo):
-    mo.md(
-        "| written | does | ALU computes |\n|:---|:---|:---|\n"
-        + "\n".join(
-            f"| `{name}{'' if name == 'NOT' else ' n' if name == 'SET' else ' a'}` | {what} | `{alu}` |"
-            for name, (_, alu, what) in INSTRUCTIONS.items()
-        )
-    )
+    mo.hstack([
+        mo.md(
+            "| written | does | ALU computes |\n|:---|:---|:---|\n"
+            + "\n".join(
+                f"| `{name}{'' if name == 'NOT' else ' n' if name == 'SET' else ' a'}` | {what} | `{alu}` |"
+                for name, (_, alu, what) in INSTRUCTIONS.items()
+            )
+        ),
+        mo.md(r"""
+        The third column says what the ALU has to compute for each one. In every instruction
+        the ALU's `x` input is the accumulator and its `y` input is the value read from RAM (for
+        `SET`, the number itself). These are rows of the table in the ALU notebook, which is
+        how the next notebook will turn instructions into control bits.
+        """),
+    ], widths=[3, 2], gap=2, align="start")
 
 
 @app.cell(hide_code=True)
@@ -224,7 +227,7 @@ def _(mo):
     To watch a program run, `trace` makes a table with one row per instruction: which
     instruction ran, and what the accumulator and a few chosen RAM registers held after it.
     Numbers are shown as whole numbers that can be negative, the way the ALU notebook read
-    its `out`.
+    its `out`. For a long run, `upto` shows only a few rows, ending at that step.
     """)
 
 
@@ -233,7 +236,7 @@ def _(Machine, decode, mo):
     def signed(v):
         return v - 0x10000 if v & 0x8000 else v
 
-    def trace(program, ram=(), watch=(), limit=60):
+    def trace(program, ram=(), watch=(), limit=60, upto=None, rows_shown=8):
         m = Machine(program, ram)
         rows = []
         while not m.halted and len(rows) < limit:
@@ -241,12 +244,16 @@ def _(Machine, decode, mo):
             name, a = decode(m.rom[number])
             m.step()
             rows.append(
-                {"#": number, "instruction": name if name == "NOT" else f"{name} {a}",
+                {"step": len(rows) + 1, "#": number, "instruction": name if name == "NOT" else f"{name} {a}",
                  "accumulator": signed(m.acc)}
                 | {f"RAM[{w}]": signed(m.ram[w]) for w in watch}
             )
         rows.append({"#": m.pc, "instruction": "JUMP to itself: stopped" if m.halted else "…"})
-        cols = list(rows[0])
+        if upto is None:
+            cols = list(rows[0])[1:]  # the whole run: no need to number the steps
+        else:
+            cols = list(rows[0])
+            rows = rows[max(0, upto - rows_shown):upto]
         return mo.md(
             "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
             + "\n".join("| " + " | ".join(str(r.get(c, "")) for c in cols) + " |" for r in rows)
@@ -359,21 +366,31 @@ def _():
 @app.cell
 def _(mo):
     n_slider = mo.ui.slider(0, 100, value=3, label="n", show_value=True)
-    n_slider
+    return (n_slider,)
 
 
 @app.cell
-def _(Machine, mo, n_slider, total_to_n, trace):
-    _m = Machine(total_to_n, [n_slider.value])
-    _count = _m.run()
-    mo.vstack([
+def _(Machine, mo, n_slider, total_to_n):
+    total_machine = Machine(total_to_n, [n_slider.value])
+    total_count = total_machine.run()
+    step_slider = mo.ui.slider(
+        1, total_count + 1, value=min(14, total_count + 1), label="table up to step", show_value=True, full_width=True
+    )
+    mo.hstack([n_slider, step_slider], widths=[1, 2], gap=2)
+    return step_slider, total_count, total_machine
+
+
+@app.cell
+def _(mo, n_slider, step_slider, total_count, total_machine, total_to_n, trace):
+    mo.hstack([
+        trace(total_to_n, [n_slider.value], watch=[0, 1], limit=100_000, upto=step_slider.value),
         mo.md(
-            f"Total: **{_m.ram[1]}**, after {_count} instructions. "
-            "Every extra 1 in n costs eight more instructions, one trip round the loop."
+            f"Total: **{total_machine.ram[1]}**, after {total_count} instructions.\n\n"
+            "Every extra 1 in n costs eight more instructions, one trip round the loop.\n\n"
+            "Slide along the steps to watch the loop go round: the `#` column runs 4 to 11, "
+            "then jumps back to 4."
         ),
-        trace(total_to_n, [n_slider.value], watch=[0, 1]) if n_slider.value <= 4
-        else mo.md("*(The table is only shown up to n = 4.)*"),
-    ])
+    ], widths=[3, 2], gap=2, align="start")
 
 
 @app.cell(hide_code=True)

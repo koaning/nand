@@ -65,3 +65,5 @@
 .nv-open:hover .nv-part { fill: #d0ebff; stroke-width: 2.5; }
 .nv-body { flex-wrap: wrap; }
 .nv-diagram { flex: 0 1 auto; }
+.nv-zoom { font: 11px ui-monospace, monospace; padding: 1px 8px; margin-right: 10px; border: 1px solid #adb5bd; border-radius: 4px; background: #f8f9fa; color: #444; cursor: pointer; }
+.nv-diagram svg { display: block; }
