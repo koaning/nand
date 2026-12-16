@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import inspect
 import itertools
+import os
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 Bit = int  # type hint marker for a 1-bit pin
@@ -11,6 +13,77 @@ MAX_TABLE_BITS = 10  # truth tables stop at 2**10 rows
 
 _recording: list["_Graph"] = []
 _call_listeners: list = []  # used by nand.checks to see top-level chip calls
+
+# Library chips may carry a fast version (see fast_version). The switch below turns all of
+# them off, so everything runs on Nands and DFFs only. NAND_FAST=0 starts with them off.
+_fast_on = [os.environ.get("NAND_FAST", "1").strip().lower() not in ("0", "false", "no", "off")]
+
+
+class _FastSwitch:
+    """What fast() returns: the switch is already flipped; `with` flips it back at the end."""
+
+    def __init__(self, before):
+        self.before = before
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        _fast_on[0] = self.before
+
+    def __bool__(self):
+        return _fast_on[0]
+
+    def __repr__(self):
+        return f"fast({_fast_on[0]})"
+
+
+def fast(on: bool = True) -> _FastSwitch:
+    """Turn the fast versions of library chips on or off, for everything simulated from now.
+
+        nand.fast(False)            # from here on: gates only
+        with nand.fast(False):      # gates only inside the block, as before after it
+            ...
+        bool(nand.fast_enabled())   # is it on?
+
+    The answers are the same either way; only the speed differs.
+    """
+    before = _fast_on[0]
+    _fast_on[0] = bool(on)
+    return _FastSwitch(before)
+
+
+def fast_enabled() -> bool:
+    return _fast_on[0]
+
+
+def fast_version(fn):
+    """Give a library chip a fast version next to its gate definition:
+
+        @fast_version(lambda a, b: a + b)
+        @chip
+        def Add16(a: Bus[16], b: Bus[16]) -> Bus[16]:
+            ...  # the real definition, in gates
+
+    `fn` takes the inputs as plain numbers (in the order of the input pins) and returns the
+    output as a number, or a dict of numbers for a chip with several outputs. Results are
+    cut to the width of each pin, so `a + b` needs no `& 0xFFFF`.
+
+    The gate definition stays the definition: pins, nand_count(), the parts the widget
+    shows all come from it. When this chip is used as a part inside another chip, the
+    simulator runs `fn` instead of the gates (unless fast(False)).
+    """
+
+    def attach(c: "Chip") -> "Chip":
+        if not isinstance(c, Chip) or c.is_primitive:
+            raise TypeError("fast_version goes on a chip made with @chip (write it above the @chip line)")
+        if c.is_sequential:
+            raise NotImplementedError(f"{c.name} remembers things; fast versions with memory are not supported yet")
+        c.fast_fn = fn
+        c._programs.clear()
+        return c
+
+    return attach
 
 
 class Wire:
@@ -312,8 +385,10 @@ class Chip:
         self.in_wires: dict[str, Wire | Bus] = in_wires or {}
         self.out_wires: dict[str, Wire | Bus] = out_wires or {}
         self.widths: dict[str, int] = {n: 1 for n in self.inputs + self.outputs} | (widths or {})
-        self._program = None
+        self.fast_fn = None  # a plain-Python version of the chip, see fast_version
+        self._programs = {}  # simulator setting -> Program
         self._counts = None
+        self._comb = None
 
     @property
     def is_primitive(self):
@@ -380,12 +455,11 @@ class Chip:
     # -- simulation ----------------------------------------------------------
     @property
     def program(self):
-        """The chip flattened to Nands and DFFs, in an order that can be run top to bottom."""
-        if self._program is None:
-            from .engine import Program
+        """The chip flattened to Nands and DFFs, in an order that can be run top to bottom.
+        Parts that have a fast version (and are big enough) stay whole and run fast."""
+        from .engine import program_for
 
-            self._program = Program(self)
-        return self._program
+        return program_for(self)
 
     def simulate(self, **values) -> dict[str, int]:
         """Plain numbers in, plain numbers out. Only for chips that don't remember."""

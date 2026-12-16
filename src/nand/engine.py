@@ -5,6 +5,12 @@ pass down that list.
 A DFF is what makes the ordering possible when a chip feeds back into itself: its output
 is known at the start of a clock cycle (it is whatever was stored), so it counts as a
 starting point, just like an input.
+
+Fast parts: a library chip can carry a plain-Python version (core.fast_version). When such
+a chip is used as a *part*, it isn't flattened: it stays one black box (a "block") that
+reads its input bits, calls the Python version and writes its output bits. The order then
+has stretches of Nands with a block between them (`Program.steps`). The chip being
+simulated itself is always flattened one level, so its own wires all have values.
 """
 
 from __future__ import annotations
@@ -29,12 +35,95 @@ def _find(s: _Sig) -> _Sig:
     return s
 
 
+# A part with a fast version only runs fast if it has at least this many Nands. In pure
+# Python a call beats even a 4-Nand Mux, so 1 (all of them) is fastest; a native gate loop
+# may want this higher, since then each Python call costs as much as many Nands.
+FAST_MIN_NANDS = 1
+
+
+class _BlockLoop(TypeError):
+    """Sorting failed with fast parts as black boxes. Either the chip really has a loop
+    without a DFF, or the loop only exists at the level of whole parts (bit 0 of an adder
+    feeding bit 5 of its own input is fine in gates); program_for retries in gates."""
+
+
+def program_for(chip, fast=None):
+    """The chip's Program for the current setting of the fast switch (cached on the chip)."""
+    if fast is None:
+        fast = core.fast_enabled()
+    key = (fast, FAST_MIN_NANDS)
+    prog = chip._programs.get(key)
+    if prog is None:
+        try:
+            prog = Program(chip, fast=fast)
+        except _BlockLoop:
+            prog = program_for(chip, fast=False)  # raises the gate-level error if there is one
+        chip._programs[key] = prog
+    return prog
+
+
+def comb_inputs(chip):
+    """The input pins that reach an output without passing through a DFF, worked out from
+    the gate definition. A black box must wait for these before it runs; its other inputs
+    only matter at the clock tick (for chips that remember)."""
+    if chip._comb is None:
+        p = program_for(chip, fast=False)
+        dep = [0] * p.size
+        for k, n in enumerate(chip.inputs):
+            for idx in p.inputs[n]:
+                dep[idx] |= 1 << k
+        for a, b, o in p.order:
+            dep[o] = dep[a] | dep[b]
+        reach = 0
+        for idxs in p.outs.values():
+            for idx in idxs:
+                reach |= dep[idx]
+        chip._comb = [n for k, n in enumerate(chip.inputs) if reach >> k & 1]
+    return chip._comb
+
+
+class Block:
+    """One fast part in a Program: signal indices of its pins and a `run(v)` that computes
+    its outputs into v from its inputs in v."""
+
+    def __init__(self, chip, ins, outs, top):
+        self.chip, self.ins, self.outs, self.top = chip, ins, outs, top
+        self.waits_for = sorted({i for n in comb_inputs(chip) for i in ins[n]})
+        self.run = _runner(chip, ins, outs)
+
+    def __repr__(self):
+        return f"<block {self.chip.name}>"
+
+
+def _runner(chip, ins, outs):
+    """Python source for one block, compiled once: pack bits, call, unpack bits."""
+
+    def pack(idxs):
+        return " | ".join(f"v[{i}]" if k == 0 else f"v[{i}] << {k}" for k, i in enumerate(idxs))
+
+    def unpack(idxs, value):
+        return [f"    v[{i}] = {value} & 1" if k == 0 else f"    v[{i}] = {value} >> {k} & 1" for k, i in enumerate(idxs)]
+
+    lines = ["def run(v):", f"    r = fn({', '.join(pack(ins[n]) for n in chip.inputs)})"]
+    if len(chip.outputs) == 1:
+        lines += unpack(outs[chip.outputs[0]], "r")
+    else:
+        for k, n in enumerate(chip.outputs):
+            lines.append(f"    o{k} = r[{n!r}]")
+            lines += unpack(outs[n], f"o{k}")
+    space = {"fn": chip.fast_fn}
+    exec(compile("\n".join(lines), f"<fast {chip.name}>", "exec"), space)
+    return space["run"]
+
+
 class Program:
-    def __init__(self, chip):
+    def __init__(self, chip, fast=False):
         self.chip = chip
+        self.fast = fast  # use fast versions of parts (never of the chip itself)
         self._const = (_Sig(), _Sig())
         self._nands = []  # (a, b, out, index of the top-level part it sits in)
         self._dffs = []  # (x, out)
+        self._blocks = []  # (chip, ins, outs, index of the top-level part) for fast parts
         self.part_dffs = []  # per top-level part: (first, one past last) of its DFFs
         ins = {n: self._new(chip.widths[n]) for n in chip.inputs}
         self.env = {}  # wire id -> signal, for the wires of the chip itself (not of its parts)
@@ -56,19 +145,32 @@ class Program:
         made = {self.zero, self.one, *(i for v in self.inputs.values() for i in v), *(q for _, q in dffs)}
         nands = [(index(a), index(b), index(o), top) for a, b, o, top in self._nands]
         made.update(o for _, _, o, _ in nands)
+
+        def pins(d):
+            return {n: [index(s) for s in _bits(v)] for n, v in d.items()}
+
+        blocks = [Block(c, pins(i), pins(o), top) for c, i, o, top in self._blocks]
+        made.update(idx for blk in blocks for v in blk.outs.values() for idx in v)
         self.dffs = [(index(x), q) for x, q in dffs]
         self.outs = {n: [index(s) for s in _bits(v)] for n, v in outs.items()}
         self.size = len(sigs)
         read = {i for a, b, _, _ in nands for i in (a, b)} | {x for x, _ in self.dffs}
         read |= {i for v in self.outs.values() for i in v}
+        read |= {idx for blk in blocks for v in blk.ins.values() for idx in v}
         if read - made:
             raise TypeError(
                 f"{chip.name} uses a wire that nothing in it drives. "
                 "Did a wire from another chip's body end up in this one?"
             )
-        self.order = self._sort(nands)
+        # Without fast parts: `order`, one list of (a, b, out) Nands. With them: `steps`, a
+        # list of (stretch of Nands, Block or None), run in turn; `order` is then None.
+        self.blocks = blocks
+        if blocks:
+            self.order, self.steps = None, self._sort_mixed(nands, blocks)
+        else:
+            self.order, self.steps = self._sort(nands), None
         self.env = {wid: _find(s).idx for wid, s in self.env.items()}
-        del self._nands, self._dffs, self._const
+        del self._nands, self._dffs, self._const, self._blocks
 
     @staticmethod
     def _new(width):
@@ -105,7 +207,12 @@ class Program:
         is_top = top is None
         for i, part in enumerate(chip.parts):
             first = len(self._dffs)
-            outs = self._build(part.chip, {pin: sigs(ws) for pin, ws in part.ins.items()}, i if is_top else top)
+            pins = {pin: sigs(ws) for pin, ws in part.ins.items()}
+            if self._black_box(part.chip):
+                outs = {n: self._new(part.chip.widths[n]) for n in part.chip.outputs}
+                self._blocks.append((part.chip, pins, outs, i if is_top else top))
+            else:
+                outs = self._build(part.chip, pins, i if is_top else top)
             if is_top:
                 self.part_dffs.append((first, len(self._dffs)))
             for pin, ws in part.outs.items():
@@ -121,6 +228,48 @@ class Program:
         if is_top:
             self.env = env
         return result
+
+    def _black_box(self, chip):
+        return self.fast and chip.fast_fn is not None and chip.nand_count() >= FAST_MIN_NANDS
+
+    def _sort_mixed(self, nands, blocks):
+        """Like _sort, with blocks as nodes too: a block runs once everything it waits for
+        is known. Nands go first whenever they can, so the stretches between blocks are long."""
+        n = len(nands)
+        maker = {o: k for k, (_, _, o, _) in enumerate(nands)}
+        for j, blk in enumerate(blocks):
+            for idxs in blk.outs.values():
+                for o in idxs:
+                    maker[o] = n + j
+        sources = [{a, b} for a, b, _, _ in nands] + [blk.waits_for for blk in blocks]
+        waiting = [0] * len(sources)
+        listeners = [[] for _ in sources]
+        for k, srcs in enumerate(sources):
+            for src in srcs:
+                m = maker.get(src)
+                if m is not None:
+                    waiting[k] += 1
+                    listeners[m].append(k)
+        gates = [k for k in range(n) if waiting[k] == 0]
+        boxes = [k for k in range(n, len(sources)) if waiting[k] == 0]
+        steps, stretch, done = [], [], 0
+        while gates or boxes:
+            if gates:
+                k = gates.pop()
+                stretch.append(nands[k][:3])
+            else:
+                k = boxes.pop()
+                steps.append((stretch, blocks[k - n]))
+                stretch = []
+            done += 1
+            for m in listeners[k]:
+                waiting[m] -= 1
+                if waiting[m] == 0:
+                    (gates if m < n else boxes).append(m)
+        if done < len(sources):
+            raise _BlockLoop(self.chip.name)
+        steps.append((stretch, None))
+        return steps
 
     def _sort(self, nands):
         """Every Nand after the Nands it listens to. Impossible exactly when there is a loop
@@ -164,8 +313,17 @@ class Program:
                 v[idx] = (value >> i) & 1
 
     def settle(self, v):
+        if self.steps is not None:
+            return self._settle_mixed(v)
         for a, b, o in self.order:
             v[o] = 1 - (v[a] & v[b])
+
+    def _settle_mixed(self, v):
+        for stretch, block in self.steps:
+            for a, b, o in stretch:
+                v[o] = 1 - (v[a] & v[b])
+            if block is not None:
+                block.run(v)
 
     def tick(self, v):
         """The clock edge: every DFF takes in what is on its input, all at the same moment."""
