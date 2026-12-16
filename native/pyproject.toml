@@ -1,0 +1,17 @@
+[project]
+name = "nand-native"
+version = "0.1.0"
+description = "Optional native (Rust) backend for the nand simulator"
+requires-python = ">=3.12"
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+module-name = "nand_native"
+features = ["pyo3/extension-module"]
+
+[tool.uv]
+# rebuild the extension when the Rust code changes
+cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "src/**/*.rs" }, { file = "core/Cargo.toml" }, { file = "core/src/**/*.rs" }]

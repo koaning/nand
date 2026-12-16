@@ -14,3 +14,9 @@ __marimo__/
 
 # static build of the book (scripts/build_book.py)
 web-book/
+
+# Rust
+target/
+*.whl
+.pyodide_build/
+web/

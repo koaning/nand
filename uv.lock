@@ -25,6 +25,12 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl", hash = "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0", size = 13427, upload-time = "2026-07-23T20:16:12.938Z" },
 ]
 
+[manifest]
+members = [
+    "nand",
+    "nand-native",
+]
+
 [[package]]
 name = "anyio"
 version = "4.16.0"
@@ -769,6 +775,7 @@ wheels = [
 name = "nand"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "native"]
 dependencies = [
     { name = "anywidget" },
     { name = "marimo" },
@@ -779,6 +786,9 @@ dependencies = [
 dev = [
     { name = "playwright" },
     { name = "pytest" },
+]
+native = [
+    { name = "nand-native" },
 ]
 
 [package.metadata]
@@ -793,6 +803,12 @@ dev = [
     { name = "playwright", specifier = ">=1.66.0" },
     { name = "pytest", specifier = ">=9.2.0" },
 ]
+native = [{ name = "nand-native", editable = "native" }]
+
+[[package]]
+name = "nand-native"
+version = "0.1.0"
+source = { editable = "native" }
 
 [[package]]
 name = "narwhals"

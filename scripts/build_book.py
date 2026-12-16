@@ -132,7 +132,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        subprocess.run(["uv", "build", "-q", "--wheel", "-o", work / "dist"], cwd=ROOT, check=True)
+        subprocess.run(["uv", "build", "-q", "--wheel", "--package", "nand", "-o", work / "dist"], cwd=ROOT, check=True)
         wheels = [base64.b64encode(w.read_bytes()).decode() for w in [*(work / "dist").glob("nand-*.whl"), *args.wheel]]
 
         shutil.copytree(ROOT / "book", work / "book", ignore=shutil.ignore_patterns("__marimo__", ".artifacts", ".locks"))
