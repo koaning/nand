@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = ">=3.12"
 
+[manifest]
+members = [
+    "nand",
+    "nand-native",
+]
+
 [[package]]
 name = "anyio"
 version = "4.16.0"
@@ -464,6 +470,7 @@ wheels = [
 name = "nand"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "native"]
 dependencies = [
     { name = "anywidget" },
     { name = "marimo" },
@@ -473,6 +480,9 @@ dependencies = [
 dev = [
     { name = "playwright" },
     { name = "pytest" },
+]
+native = [
+    { name = "nand-native" },
 ]
 
 [package.metadata]
@@ -486,6 +496,12 @@ dev = [
     { name = "playwright", specifier = ">=1.66.0" },
     { name = "pytest", specifier = ">=9.2.0" },
 ]
+native = [{ name = "nand-native", editable = "native" }]
+
+[[package]]
+name = "nand-native"
+version = "0.1.0"
+source = { editable = "native" }
 
 [[package]]
 name = "narwhals"

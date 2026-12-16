@@ -11,3 +11,8 @@ wheels/
 
 # marimo session cache
 __marimo__/
+
+# Rust
+target/
+*.whl
+.pyodide_build/

@@ -18,6 +18,13 @@ LIBRARY = [c for c in vars(gates).values() if isinstance(c, Chip) and not c.is_p
 COMBINATIONAL = [c for c in LIBRARY if not c.is_sequential]
 
 
+@pytest.fixture(autouse=True)
+def fast_even_with_native(monkeypatch):
+    """With the native engine installed, fast versions are normally skipped (native gates
+    are quicker). Here they are used anyway, so the mix native gates + fast parts is tested."""
+    monkeypatch.setattr(engine, "FAST_WITH_NATIVE", True)
+
+
 @pytest.fixture
 def every_part_fast(monkeypatch):
     """Even the smallest chips (Not, And) run as black boxes."""
@@ -79,7 +86,7 @@ def test_fast_version_agrees_with_the_gates(c, every_part_fast):
     rng = random.Random(c.name)
     wrapped = wrap(c)
     p = program_for(wrapped, fast=True)
-    assert [b.chip for b in p.blocks] == [c] and p.order is None
+    assert [b.chip for b in p.blocks] == [c] and p.steps is not None
     for ins in inputs_for(c, rng):
         want = gate_answer(c, ins)
         assert fast_answer(c, ins) == want, ins

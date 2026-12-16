@@ -11,11 +11,25 @@ a chip is used as a *part*, it isn't flattened: it stays one black box (a "block
 reads its input bits, calls the Python version and writes its output bits. The order then
 has stretches of Nands with a block between them (`Program.steps`). The chip being
 simulated itself is always flattened one level, so its own wires all have values.
+
+The loops in `settle` and `tick` below are the whole simulator. When the optional Rust
+package `nand_native` (native/ in the repository) is installed, a Program hands those two
+loops to it; it runs the same steps ~40x faster. Set the environment variable
+NAND_ENGINE=python to always use the Python loops.
 """
 
 from __future__ import annotations
 
+import os
+
 from . import core
+
+native = None  # the nand_native module, when it is installed and not switched off
+if os.environ.get("NAND_ENGINE", "").lower() != "python":
+    try:
+        import nand_native as native
+    except ImportError:
+        pass
 from .core import Bits, Outputs, Wire, _resolve
 
 
@@ -40,6 +54,10 @@ def _find(s: _Sig) -> _Sig:
 # may want this higher, since then each Python call costs as much as many Nands.
 FAST_MIN_NANDS = 1
 
+# Use fast versions even when the native engine is there (Nand stretches native, fast
+# parts in Python). Slower in practice; the tests turn it on to check that mix.
+FAST_WITH_NATIVE = False
+
 
 class _BlockLoop(TypeError):
     """Sorting failed with fast parts as black boxes. Either the chip really has a loop
@@ -48,9 +66,13 @@ class _BlockLoop(TypeError):
 
 
 def program_for(chip, fast=None):
-    """The chip's Program for the current setting of the fast switch (cached on the chip)."""
+    """The chip's Program for the current setting of the fast switch (cached on the chip).
+
+    With the native engine installed, Nands run so quickly that calling a Python fast
+    version costs more than running the part's gates, so fast versions are only used
+    when the native engine is not there (for example in a browser without its wheel)."""
     if fast is None:
-        fast = core.fast_enabled()
+        fast = core.fast_enabled() and (native is None or FAST_WITH_NATIVE)
     key = (fast, FAST_MIN_NANDS)
     prog = chip._programs.get(key)
     if prog is None:
@@ -117,7 +139,9 @@ def _runner(chip, ins, outs):
 
 
 class Program:
-    def __init__(self, chip, fast=False):
+    def __init__(self, chip, fast=False, use_native=None):
+        """fast: run parts that have a fast version as black boxes.
+        use_native: None to use the native loops when they are there, False to never."""
         self.chip = chip
         self.fast = fast  # use fast versions of parts (never of the chip itself)
         self._const = (_Sig(), _Sig())
@@ -162,15 +186,25 @@ class Program:
                 f"{chip.name} uses a wire that nothing in it drives. "
                 "Did a wire from another chip's body end up in this one?"
             )
-        # Without fast parts: `order`, one list of (a, b, out) Nands. With them: `steps`, a
-        # list of (stretch of Nands, Block or None), run in turn; `order` is then None.
+        # `order`: every (a, b, out) Nand, in an order that can be run top to bottom.
+        # Without fast parts `steps` is None. With them, `steps` is a list of
+        # (start, end, Block or None): run Nands start..end of `order`, then the block.
         self.blocks = blocks
         if blocks:
-            self.order, self.steps = None, self._sort_mixed(nands, blocks)
+            self.order, self.steps = [], []
+            for stretch, block in self._sort_mixed(nands, blocks):
+                start = len(self.order)
+                self.order += stretch
+                self.steps.append((start, len(self.order), block))
         else:
             self.order, self.steps = self._sort(nands), None
         self.env = {wid: _find(s).idx for wid, s in self.env.items()}
         del self._nands, self._dffs, self._const, self._blocks
+        self.native = None  # the same Nands and DFFs as a nand_native.Net
+        if native is not None and use_native is not False:
+            self.native = native.Net(
+                self.size, [i for gate in self.order for i in gate], [i for dff in self.dffs for i in dff]
+            )
 
     @staticmethod
     def _new(width):
@@ -303,7 +337,9 @@ class Program:
 
     # -- running -------------------------------------------------------------
     def fresh(self):
-        v = [0] * self.size
+        """The value of every signal, all 0 except the constant 1. The native loops want a
+        bytearray; for Python a list is a little faster. Either works with v[i]."""
+        v = [0] * self.size if self.native is None else bytearray(self.size)
         v[self.one] = 1
         return v
 
@@ -313,20 +349,28 @@ class Program:
                 v[idx] = (value >> i) & 1
 
     def settle(self, v):
-        if self.steps is not None:
-            return self._settle_mixed(v)
-        for a, b, o in self.order:
-            v[o] = 1 - (v[a] & v[b])
-
-    def _settle_mixed(self, v):
-        for stretch, block in self.steps:
-            for a, b, o in stretch:
-                v[o] = 1 - (v[a] & v[b])
+        """Bring every signal up to date: the Nands in order, and fast parts in between."""
+        if self.steps is None:
+            return self.run_nands(v)
+        for start, end, block in self.steps:
+            if start < end:
+                self.run_nands(v, start, end)
             if block is not None:
                 block.run(v)
 
+    def run_nands(self, v, start=0, end=None):
+        """Run Nands start..end of the order (all of them by default), each one after the
+        ones it listens to."""
+        if self.native is not None:
+            return self.native.settle(v, start, end)
+        order = self.order if start == 0 and end is None else self.order[start:end]
+        for a, b, o in order:
+            v[o] = 1 - (v[a] & v[b])
+
     def tick(self, v):
         """The clock edge: every DFF takes in what is on its input, all at the same moment."""
+        if self.native is not None:
+            return self.native.tick(v)
         seen = [v[x] for x, _ in self.dffs]
         for (_, q), bit in zip(self.dffs, seen):
             v[q] = bit
@@ -365,6 +409,8 @@ class Sim:
         unknown = set(inputs) - set(self.chip.inputs)
         if unknown:
             raise TypeError(f"{self.chip.name} has no inputs named {sorted(unknown)}; inputs are {self.chip.inputs}")
+        if not inputs:
+            return  # nothing changed, and the chip is always left settled
         inputs = self.chip._ints(inputs)
         self.inputs.update(inputs)
         self._p.set_inputs(self._v, inputs)

@@ -1,0 +1,9 @@
+[package]
+name = "nand-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The nand simulator's inner loops over plain integer arrays. No Python, no dependencies: builds natively and for wasm32-unknown-unknown."
+
+[lib]
+crate-type = ["rlib", "cdylib"]
