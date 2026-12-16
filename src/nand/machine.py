@@ -144,7 +144,7 @@ class Computer:
         cpu.step()
 
     def run(self, limit=100_000):
-        if self.cpu._p.native is not None and not self.cpu._p.blocks:
+        if self.cpu._p.native is not None:
             return self._run_native(limit)
         for _ in range(limit):
             if self.halted:

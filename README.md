@@ -31,20 +31,6 @@ code changes. The `nand` package itself stays pure Python.
   Per chip: `engine.Program(chip, use_native=False)`.
 - Which one is in use: `nand.engine.native` is the module, or `None`.
 
-### Fast versions of library chips
-
-Library chips in `gates.py` without memory also carry a plain-Python fast version
-(`@fast_version(...)`). Which one runs:
-
-- Native engine installed: everything runs as Nands in Rust. That is faster than calling
-  Python fast versions (the CPU: ~300,000 vs ~9,000 ticks/s), so they are not used.
-- No native engine (e.g. a browser without the wheel): a library chip used as a part of
-  another chip runs its fast version instead of its gates. The chip you simulate yourself
-  always runs as gates at its own level.
-- `nand.fast(False)` (or `with nand.fast(False): ...`, or `NAND_FAST=0`) turns fast versions
-  off. `nand.engine.FAST_WITH_NATIVE = True` uses them on top of the native engine (the tests
-  do this to check that mix).
-
 What it changes, on the 2,687-Nand CPU (`uv run python native/bench.py`):
 
 | | Python | native |

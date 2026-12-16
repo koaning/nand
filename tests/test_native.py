@@ -85,7 +85,7 @@ def test_settle_in_stretches():
         py.settle(vp)
         cuts = sorted(rng.sample(range(len(nat.order)), 5))
         for start, end in zip([0, *cuts], [*cuts, None]):
-            nat.run_nands(vn, start, end)
+            nat.settle(vn, start, end)
         assert list(vn) == vp
 
 

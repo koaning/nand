@@ -1,47 +1,33 @@
-"""The chips built in the notebooks, importable so later notebooks can build on them.
+"""The chips built in the notebooks, importable so later notebooks can build on them."""
 
-Each chip without memory also has a fast version: the `@fast_version(...)` line above it,
-the same thing in plain Python. The gate definition below that line is the real one; the
-fast version is only used when the chip is a part of something bigger, to simulate it
-quicker. `nand.fast(False)` switches them all off.
-"""
-
-from .core import Bit, Nand, chip, fast_version
-
-M16 = 0xFFFF
+from .core import Bit, Nand, chip
 
 
-@fast_version(lambda a: 1 - a)
 @chip
 def Not(a: Bit) -> Bit:
     return Nand(a, a)
 
 
-@fast_version(lambda a, b: a & b)
 @chip
 def And(a: Bit, b: Bit) -> Bit:
     return Not(Nand(a, b))
 
 
-@fast_version(lambda a, b: a | b)
 @chip
 def Or(a: Bit, b: Bit) -> Bit:
     return Nand(Not(a), Not(b))
 
 
-@fast_version(lambda a, b: a ^ b)
 @chip
 def Xor(a: Bit, b: Bit) -> Bit:
     return And(Or(a, b), Nand(a, b))
 
 
-@fast_version(lambda a, b: {"sum": a ^ b, "carry": a & b})
 @chip
 def HalfAdder(a: Bit, b: Bit) -> {"sum": Bit, "carry": Bit}:
     return {"sum": Xor(a, b), "carry": And(a, b)}
 
 
-@fast_version(lambda a, b, c: {"sum": a ^ b ^ c, "carry": (a + b + c) >> 1})
 @chip
 def FullAdder(a: Bit, b: Bit, c: Bit) -> {"sum": Bit, "carry": Bit}:
     h1 = HalfAdder(a, b)
@@ -54,37 +40,31 @@ def FullAdder(a: Bit, b: Bit, c: Bit) -> {"sum": Bit, "carry": Bit}:
 from .core import Bus  # noqa: E402
 
 
-@fast_version(lambda a, b, sel: b if sel else a)
 @chip
 def Mux(a: Bit, b: Bit, sel: Bit) -> Bit:
     return Or(And(a, Not(sel)), And(b, sel))
 
 
-@fast_version(lambda x, sel: {"a": 0, "b": x} if sel else {"a": x, "b": 0})
 @chip
 def DMux(x: Bit, sel: Bit) -> {"a": Bit, "b": Bit}:
     return {"a": And(x, Not(sel)), "b": And(x, sel)}
 
 
-@fast_version(lambda a: ~a)
 @chip
 def Not16(a: Bus[16]) -> Bus[16]:
     return [Not(w) for w in a]
 
 
-@fast_version(lambda a, b: a & b)
 @chip
 def And16(a: Bus[16], b: Bus[16]) -> Bus[16]:
     return [And(x, y) for x, y in zip(a, b)]
 
 
-@fast_version(lambda a, b, sel: b if sel else a)
 @chip
 def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]:
     return [Mux(x, y, sel) for x, y in zip(a, b)]
 
 
-@fast_version(lambda a: int(a != 0))
 @chip
 def Or8Way(a: Bus[8]) -> Bit:
     bits = list(a)
@@ -93,7 +73,6 @@ def Or8Way(a: Bus[8]) -> Bit:
     return bits[0]
 
 
-@fast_version(lambda a, b: a + b)
 @chip
 def Add16(a: Bus[16], b: Bus[16]) -> Bus[16]:
     first = HalfAdder(a[0], b[0])
@@ -105,7 +84,6 @@ def Add16(a: Bus[16], b: Bus[16]) -> Bus[16]:
     return out
 
 
-@fast_version(lambda a: a + 1)
 @chip
 def Inc16(a: Bus[16]) -> Bus[16]:
     return Add16(a, 1)
@@ -114,29 +92,17 @@ def Inc16(a: Bus[16]) -> Bus[16]:
 # -- from 03_alu.py --------------------------------------------------------------
 
 
-@fast_version(lambda a, zero, negate: ~(0 if zero else a) if negate else (0 if zero else a))
 @chip
 def Prep(a: Bus[16], zero: Bit, negate: Bit) -> Bus[16]:
     zeroed = Mux16(a, 0, zero)
     return Mux16(zeroed, Not16(zeroed), negate)
 
 
-@fast_version(lambda a: int(a == 0))
 @chip
 def IsZero16(a: Bus[16]) -> Bit:
     return Not(Or(Or8Way(a[:8]), Or8Way(a[8:])))
 
 
-def _alu(x, y, zx, nx, zy, ny, f, no):
-    x = ~(0 if zx else x) if nx else (0 if zx else x)
-    y = ~(0 if zy else y) if ny else (0 if zy else y)
-    out = (x + y if f else x & y) & M16
-    if no:
-        out ^= M16
-    return {"out": out, "zr": int(out == 0), "ng": out >> 15}
-
-
-@fast_version(_alu)
 @chip
 def ALU(
     x: Bus[16], y: Bus[16], zx: Bit, nx: Bit, zy: Bit, ny: Bit, f: Bit, no: Bit
@@ -194,7 +160,6 @@ def Register(x: Bus[16], load: Bit) -> Bus[16]:
     return [BitRegister(b, load) for b in x]
 
 
-@fast_version(lambda x, sel: x << sel)
 @chip
 def DMux8Way(x: Bit, sel: Bus[3]) -> Bus[8]:
     def split(x, sel):
@@ -206,13 +171,11 @@ def DMux8Way(x: Bit, sel: Bus[3]) -> Bus[8]:
     return split(x, sel)
 
 
-@fast_version(lambda a, b, c, d, sel: (a, b, c, d)[sel])
 @chip
 def Mux4Way16(a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16], sel: Bus[2]) -> Bus[16]:
     return Mux16(Mux16(a, b, sel[0]), Mux16(c, d, sel[0]), sel[1])
 
 
-@fast_version(lambda a, b, c, d, e, f, g, h, sel: (a, b, c, d, e, f, g, h)[sel])
 @chip
 def Mux8Way16(
     a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16],
@@ -259,35 +222,15 @@ def any_of(wires):
     return wires[0]
 
 
-@fast_version(lambda x, sel: x << sel)
 @chip
 def DMux16Way(x: Bit, sel: Bus[4]) -> Bus[16]:
     half = DMux(x, sel[3])
     return DMux8Way(half.a, sel[:3]) + DMux8Way(half.b, sel[:3])
 
 
-def _decoder_table():
-    """What the Decoder answers for each of the 16 operation codes, worked out in Python."""
-    from .machine import INSTRUCTIONS
-
-    table = []
-    for op in range(16):
-        name = next((n for n, (code, _, _) in INSTRUCTIONS.items() if code == op), None)
-        alu = ALU_OPS[INSTRUCTIONS[name][1]][0] if name else "000000"
-        row = {bit: int(c) for bit, c in zip(ALU_CONTROLS, alu)}
-        row["number"] = int(name == "SET")
-        row["to_acc"] = int(name in ("SET", "LOAD", "ADD", "SUB", "AND", "OR", "NOT"))
-        row["to_ram"] = int(name == "STORE")
-        for n in ("LOADP", "STOREP", "JUMP", "JUMPZ", "JUMPN"):
-            row[n.lower()] = int(name == n)
-        table.append(row)
-    return table
-
-
 def _decoder():
     from .machine import INSTRUCTIONS
 
-    @fast_version(_decoder_table().__getitem__)
     @chip
     def Decoder(op: Bus[4]) -> {
         "zx": Bit, "nx": Bit, "zy": Bit, "ny": Bit, "f": Bit, "no": Bit,
