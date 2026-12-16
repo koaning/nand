@@ -144,10 +144,30 @@ class Computer:
         cpu.step()
 
     def run(self, limit=100_000):
+        if self.cpu._p.native is not None:
+            return self._run_native(limit)
         for _ in range(limit):
             if self.halted:
                 return self.time
             self.tick()
+        raise RuntimeError(f"still running after {limit} ticks")
+
+    def _run_native(self, limit):
+        """The same as run(), with the whole loop of tick() done in one native call."""
+        from . import engine
+
+        cpu, p = self.cpu, self.cpu._p
+        if getattr(p, "computer", None) is None:  # made once per CPU chip
+            p.computer = engine.native.Computer(
+                p.native, p.inputs["instruction"], p.inputs["in_ram"], p.outs["address"],
+                p.outs["out_ram"], p.outs["write_ram"][0], p.outs["pc"], encode("JUMP", 0),
+            )
+        ticks, stopped = p.computer.run(cpu._v, self.rom, self.ram, max(limit, 0))
+        cpu.time += ticks
+        for name in ("instruction", "in_ram"):  # what the loop left on the input pins
+            cpu.inputs[name] = sum(cpu._v[i] << k for k, i in enumerate(p.inputs[name]))
+        if stopped:
+            return self.time
         raise RuntimeError(f"still running after {limit} ticks")
 
 

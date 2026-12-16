@@ -1,0 +1,21 @@
+[workspace]
+members = [".", "core"]
+
+[package]
+name = "nand_native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "nand_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+nand-core = { path = "core" }
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py312"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

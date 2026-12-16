@@ -18,3 +18,15 @@ dev = [
     "playwright>=1.66.0",
     "pytest>=9.2.0",
 ]
+# The optional Rust backend (native/). Installed by default; needs cargo. Leave it out with
+# `uv run --no-group native ...` and everything runs on the pure-Python engine.
+native = ["nand-native"]
+
+[tool.uv]
+default-groups = ["dev", "native"]
+
+[tool.uv.workspace]
+members = ["native"]
+
+[tool.uv.sources]
+nand-native = { workspace = true }

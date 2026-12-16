@@ -5,11 +5,25 @@ pass down that list.
 A DFF is what makes the ordering possible when a chip feeds back into itself: its output
 is known at the start of a clock cycle (it is whatever was stored), so it counts as a
 starting point, just like an input.
+
+The loops in `settle` and `tick` below are the whole simulator. When the optional Rust
+package `nand_native` (native/ in the repository) is installed, a Program hands those two
+loops to it; it runs the same steps ~40x faster. Set the environment variable
+NAND_ENGINE=python to always use the Python loops.
 """
 
 from __future__ import annotations
 
+import os
+
 from . import core
+
+native = None  # the nand_native module, when it is installed and not switched off
+if os.environ.get("NAND_ENGINE", "").lower() != "python":
+    try:
+        import nand_native as native
+    except ImportError:
+        pass
 from .core import Bits, Outputs, Wire, _resolve
 
 
@@ -30,7 +44,8 @@ def _find(s: _Sig) -> _Sig:
 
 
 class Program:
-    def __init__(self, chip):
+    def __init__(self, chip, use_native=None):
+        """use_native: None to use the native loops when they are there, False to never."""
         self.chip = chip
         self._const = (_Sig(), _Sig())
         self._nands = []  # (a, b, out, index of the top-level part it sits in)
@@ -69,6 +84,11 @@ class Program:
         self.order = self._sort(nands)
         self.env = {wid: _find(s).idx for wid, s in self.env.items()}
         del self._nands, self._dffs, self._const
+        self.native = None  # the same Nands and DFFs as a nand_native.Net
+        if native is not None and use_native is not False:
+            self.native = native.Net(
+                self.size, [i for gate in self.order for i in gate], [i for dff in self.dffs for i in dff]
+            )
 
     @staticmethod
     def _new(width):
@@ -154,7 +174,9 @@ class Program:
 
     # -- running -------------------------------------------------------------
     def fresh(self):
-        v = [0] * self.size
+        """The value of every signal, all 0 except the constant 1. The native loops want a
+        bytearray; for Python a list is a little faster. Either works with v[i]."""
+        v = [0] * self.size if self.native is None else bytearray(self.size)
         v[self.one] = 1
         return v
 
@@ -163,12 +185,19 @@ class Program:
             for i, idx in enumerate(self.inputs[n]):
                 v[idx] = (value >> i) & 1
 
-    def settle(self, v):
-        for a, b, o in self.order:
+    def settle(self, v, start=0, end=None):
+        """Run the Nands in order, each one after the ones it listens to. With start and
+        end, only Nands start..end of the order (to settle a chip in stretches)."""
+        if self.native is not None:
+            return self.native.settle(v, start, end)
+        order = self.order if start == 0 and end is None else self.order[start:end]
+        for a, b, o in order:
             v[o] = 1 - (v[a] & v[b])
 
     def tick(self, v):
         """The clock edge: every DFF takes in what is on its input, all at the same moment."""
+        if self.native is not None:
+            return self.native.tick(v)
         seen = [v[x] for x, _ in self.dffs]
         for (_, q), bit in zip(self.dffs, seen):
             v[q] = bit
@@ -207,6 +236,8 @@ class Sim:
         unknown = set(inputs) - set(self.chip.inputs)
         if unknown:
             raise TypeError(f"{self.chip.name} has no inputs named {sorted(unknown)}; inputs are {self.chip.inputs}")
+        if not inputs:
+            return  # nothing changed, and the chip is always left settled
         inputs = self.chip._ints(inputs)
         self.inputs.update(inputs)
         self._p.set_inputs(self._v, inputs)
