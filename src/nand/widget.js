@@ -383,7 +383,7 @@ function render({ model, el: root }) {
   root.classList.add("nand-view");
   root.classList.toggle("nv-plain", Boolean(model.get("plain")));
   root.innerHTML = `
-    <div class="nv-head"><span class="nv-crumbs"></span><span><button class="nv-zoom"></button><span class="nv-meta"></span></span></div>
+    <div class="nv-head"><span class="nv-crumbs"></span><span class="nv-head-right"><button class="nv-zoom"></button><span class="nv-meta"></span></span></div>
     <div class="nv-body">
       <div class="nv-diagram"></div>
       <div class="nv-table"></div>
@@ -398,6 +398,7 @@ function render({ model, el: root }) {
     <div class="nv-hint"></div>`;
   const crumbs = root.querySelector(".nv-crumbs");
   const meta = root.querySelector(".nv-meta");
+  const body = root.querySelector(".nv-body");
   const diag = root.querySelector(".nv-diagram");
   const table = root.querySelector(".nv-table");
   const buses = root.querySelector(".nv-buses");
@@ -423,18 +424,139 @@ function render({ model, el: root }) {
 
   const setInputs = (vals) => { model.set("values", vals); model.save_changes(); };
 
+  const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const reducedMotion = () => typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const graphKey = (g) => g ? `${g.name}:${g.nodes.map((n) => n.id).join(",")}:${g.edges.length}` : "";
+
+  const drillStack = [];
+  let pendingNav = null;
+  let activeCleanup = null;
+  let renderedGraphKey = "";
+
+  function cleanupTransition() {
+    if (activeCleanup) activeCleanup();
+  }
+
+  function captureUpNav(targetLevel) {
+    if (!reducedMotion()) {
+      cleanupTransition();
+      const svg = diag.querySelector("svg:not(.nv-layer-out)");
+      if (svg) {
+        const diagRect = diag.getBoundingClientRect();
+        const svgRect = svg.getBoundingClientRect();
+        pendingNav = {
+          dir: "out",
+          targetPartIndex: drillStack[targetLevel],
+          oldSvg: svg,
+          oldBodyH: body.getBoundingClientRect().height,
+          oldDiagH: diagRect.height,
+          svgOffsetX: svgRect.left - diagRect.left,
+          svgOffsetY: svgRect.top - diagRect.top,
+          svgW: svgRect.width,
+          svgH: svgRect.height,
+        };
+      }
+    }
+    drillStack.length = targetLevel;
+    model.send({ up: targetLevel });
+  }
+
+  let prevCrumbs = [];
+  let prevMeta = "";
   function drawCrumbs() {
-    crumbs.innerHTML = "";
-    model.get("crumbs").forEach((c, i, arr) => {
+    const next = model.get("crumbs") || [];
+    root.dataset.depth = String(Math.min(Math.max(next.length - 1, 0), 3));
+    const animate = prevCrumbs.length > 0 && !reducedMotion();
+
+    let common = 0;
+    while (common < prevCrumbs.length && common < next.length && prevCrumbs[common] === next[common]) common++;
+
+    const liveItems = [...crumbs.querySelectorAll(":scope > .nv-crumb-item:not(.nv-crumb-exiting)")];
+
+    // Update kept prefix items in place so they stay anchored while transitioning color
+    for (let i = 0; i < common; i++) {
+      const s = liveItems[i]?.querySelector(".nv-crumb");
+      if (!s) continue;
+      const isLink = i < next.length - 1;
+      const isAncestor = i < next.length - 2;
+      s.className = "nv-crumb" + (isLink ? " link" : "") + (isAncestor ? " ancestor" : "");
+      s.onclick = isLink ? () => captureUpNav(i) : null;
+    }
+
+    // Animate out removed tail items
+    for (let i = common; i < liveItems.length; i++) {
+      const item = liveItems[i];
+      item.classList.add("nv-crumb-exiting");
+      const label = item.querySelector(".nv-crumb");
+      if (label) {
+        label.classList.remove("nv-crumb", "link");
+        label.onclick = null;
+      }
+      if (animate && item.animate) {
+        const w = item.getBoundingClientRect().width;
+        const inner = item.querySelector(".nv-crumb-inner");
+        const a = item.animate(
+          [{ maxWidth: `${w}px`, opacity: 1 }, { maxWidth: "0px", opacity: 0 }],
+          { duration: 340, easing: EASE_OUT, fill: "forwards" },
+        );
+        inner?.animate(
+          [{ transform: "translateX(0)", filter: "blur(0px)" }, { transform: "translateX(-14px)", filter: "blur(2.5px)" }],
+          { duration: 310, easing: EASE_OUT, fill: "forwards" },
+        );
+        a.finished.finally(() => item.remove());
+      } else {
+        item.remove();
+      }
+    }
+
+    // Insert & animate new items
+    for (let i = common; i < next.length; i++) {
+      const item = document.createElement("span");
+      item.className = "nv-crumb-item";
+      const inner = document.createElement("span");
+      inner.className = "nv-crumb-inner";
+      if (i > 0) {
+        const sep = document.createElement("span");
+        sep.className = "nv-sep";
+        sep.textContent = "›";
+        inner.appendChild(sep);
+      }
       const s = document.createElement("span");
-      s.textContent = c;
-      s.className = i < arr.length - 1 ? "nv-crumb link" : "nv-crumb";
-      if (i < arr.length - 1) s.onclick = () => model.send({ up: i });
-      crumbs.appendChild(s);
-      if (i < arr.length - 1) crumbs.append(" › ");
-    });
+      s.textContent = next[i];
+      const isLink = i < next.length - 1;
+      const isAncestor = i < next.length - 2;
+      s.className = "nv-crumb" + (isLink ? " link" : "") + (isAncestor ? " ancestor" : "");
+      if (isLink) s.onclick = () => captureUpNav(i);
+      inner.appendChild(s);
+      item.appendChild(inner);
+      crumbs.appendChild(item);
+
+      if (animate && inner.animate) {
+        inner.animate(
+          [
+            { opacity: 0, transform: "translateX(-16px)", filter: "blur(3px)" },
+            { opacity: 1, transform: "translateX(0)", filter: "blur(0px)" },
+          ],
+          { duration: 460, easing: EASE_OUT },
+        );
+      }
+    }
+
     const dffs = model.get("dff_count");
-    meta.textContent = `${model.get("nand_count")} Nand` + (dffs ? ` · ${dffs} DFF` : "");
+    const nextMeta = `${model.get("nand_count")} Nand` + (dffs ? ` · ${dffs} DFF` : "");
+    if (nextMeta !== prevMeta) {
+      meta.textContent = nextMeta;
+      if (prevMeta && !reducedMotion() && meta.animate) {
+        const dir = next.length >= prevCrumbs.length ? 1 : -1;
+        meta.animate(
+          [{ opacity: 0, transform: `translateY(${dir * 6}px)` }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: 380, easing: EASE_OUT },
+        );
+      }
+      prevMeta = nextMeta;
+    }
+    prevCrumbs = [...next];
   }
 
   // A diagram wider than the page is shrunk to fit, so nothing scrolls sideways. In a
@@ -445,7 +567,7 @@ function render({ model, el: root }) {
   let fullSize = false;
   zoomBtn.onclick = () => { fullSize = !fullSize; applyZoom(); };
   function applyZoom() {
-    const svg = diag.querySelector("svg");
+    const svg = diag.querySelector("svg:not(.nv-layer-out)");
     if (!svg) return;
     const fitTall = Boolean(model.get("plain")) && !fullSize;
     svg.style.maxWidth = fullSize ? "none" : "100%";
@@ -457,10 +579,15 @@ function render({ model, el: root }) {
     zoomBtn.style.display = tooWide || tooTall ? "" : "none";
     zoomBtn.textContent = fullSize ? "fit to width" : "full size";
   }
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(applyZoom).observe(root);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (!activeCleanup) applyZoom(); }).observe(root);
 
   let lastOpen = 0;
-  function drawDiagram() {
+  function drawDiagram(allowTransition = false) {
+    cleanupTransition();
+    const nav = allowTransition ? pendingNav : null;
+    pendingNav = null;
+    if (nav?.oldSvg && nav.oldSvg.parentNode === diag) nav.oldSvg.remove();
+
     const g = model.get("graph");
     const wv = model.get("wire_values");
     const vals = model.get("values");
@@ -477,9 +604,10 @@ function render({ model, el: root }) {
     const net = (wire) => nets.get(wire) || nets.set(wire, { wire, routes: [], dots: [] }).get(wire);
     for (const r of routes) net(r.wire).routes.push(r);
     for (const d of dots) net(d.wire).dots.push(d);
+    const netsGroup = el("g", { class: "nv-nets" }, svg);
     for (const n of [...nets.values()].sort((p, q) => (wv[p.wire] ? 1 : 0) - (wv[q.wire] ? 1 : 0))) {
       const state = (wv[n.wire] ? "on" : "off") + bus(n.wire);
-      const gNet = el("g", { class: "nv-net" }, svg);
+      const gNet = el("g", { class: "nv-net", "data-wire": n.wire }, netsGroup);
       for (const r of n.routes) el("path", { d: r.d, class: "nv-casing" + bus(n.wire) }, gNet);
       for (const r of n.routes) el("path", { d: r.d, class: "nv-wire " + state }, gNet);
       for (const d of n.dots)
@@ -495,6 +623,11 @@ function render({ model, el: root }) {
         const v = n.const ? n.value : n.kind === "in" ? (vals[n.label] ?? 0) : (wv[n.id] ?? 0);
         const c = ioCenter(p);
         const cls = `nv-io ${n.kind} ${v ? "on" : "off"}${n.const ? " const" : ""}`;
+        if (!n.const) {
+          gEl.dataset.ioKind = n.kind;
+          gEl.dataset.ioId = n.id;
+          gEl.dataset.ioLabel = n.label;
+        }
         if (n.width > 1)
           el("rect", { x: p.x + 1, y: c.y - 13, width: ioW(n) - 2, height: 26, rx: 13, class: cls }, gEl);
         else el("circle", { cx: c.x, cy: c.y, r: 13, class: cls }, gEl);
@@ -509,7 +642,7 @@ function render({ model, el: root }) {
           gEl.style.cursor = "pointer";
           gEl.onclick = n.width > 1
             ? () => buses.querySelector(`input[data-pin="${n.label}"]`)?.select()
-            : () => setInputs({ ...vals, [n.label]: 1 - vals[n.label] });
+            : () => { const cur = model.get("values"); setInputs({ ...cur, [n.label]: 1 - (cur[n.label] ?? 0) }); };
         }
       } else {
         el("rect", {
@@ -522,11 +655,57 @@ function render({ model, el: root }) {
         if (!n.primitive) {
           gEl.style.cursor = "zoom-in";
           gEl.classList.add("nv-open");
+          gEl.dataset.partIndex = String(n.index);
           // one click opens it. The pause stops a double-click from also opening whatever
           // part happens to be under the pointer in the new diagram.
           gEl.onclick = () => {
-            if (Date.now() - lastOpen < 500) return;
+            if (Date.now() - lastOpen < 450) return;
             lastOpen = Date.now();
+            if (!reducedMotion()) {
+              cleanupTransition();
+              const curSvg = diag.querySelector("svg:not(.nv-layer-out)");
+              const rectEl = gEl.querySelector("rect.nv-part");
+              const labelEl = gEl.querySelector("text.nv-part-label");
+              if (curSvg && rectEl) {
+                const diagRect = diag.getBoundingClientRect();
+                const svgRect = curSvg.getBoundingClientRect();
+                const boxRect = rectEl.getBoundingClientRect();
+                const lblRect = labelEl ? labelEl.getBoundingClientRect() : null;
+                const attrW = Number(rectEl.getAttribute("width")) || boxRect.width;
+                const svgScale = attrW ? boxRect.width / attrW : 1;
+                pendingNav = {
+                  dir: "in",
+                  partIndex: n.index,
+                  partLabel: n.label,
+                  oldSvg: curSvg,
+                  oldBodyH: body.getBoundingClientRect().height,
+                  oldDiagH: diagRect.height,
+                  svgOffsetX: svgRect.left - diagRect.left,
+                  svgOffsetY: svgRect.top - diagRect.top,
+                  svgW: svgRect.width,
+                  svgH: svgRect.height,
+                  box: {
+                    x: boxRect.left - diagRect.left,
+                    y: boxRect.top - diagRect.top,
+                    w: boxRect.width,
+                    h: boxRect.height,
+                    cx: boxRect.left - diagRect.left + boxRect.width / 2,
+                    cy: boxRect.top - diagRect.top + boxRect.height / 2,
+                    rx: 6 * svgScale,
+                    svgScale,
+                  },
+                  labelBox: lblRect ? {
+                    x: lblRect.left - boxRect.left,
+                    y: lblRect.top - boxRect.top,
+                    w: lblRect.width,
+                    h: lblRect.height,
+                    fontSize: 13 * svgScale,
+                  } : null,
+                  clickedGroup: gEl,
+                };
+              }
+            }
+            drillStack.push(n.index);
             model.send({ drill: n.index });
           };
         }
@@ -544,6 +723,252 @@ function render({ model, el: root }) {
         }
       }
     }
+
+    renderedGraphKey = graphKey(g);
+    applyZoom();
+    if (nav && nav.oldSvg && !reducedMotion() && svg.animate) runZoomTransition(nav, svg);
+  }
+
+  // Update wire/IO states in place without rebuilding the SVG or interrupting a zoom transition.
+  function syncDiagramValues() {
+    const g = model.get("graph");
+    const svg = diag.querySelector("svg:not(.nv-layer-out)");
+    if (!svg || graphKey(g) !== renderedGraphKey) return drawDiagram(false);
+    const wv = model.get("wire_values");
+    const vals = model.get("values");
+    const netsGroup = svg.querySelector(".nv-nets");
+    if (netsGroup) {
+      const lit = [];
+      for (const gNet of netsGroup.children) {
+        const on = Boolean(wv[gNet.dataset.wire]);
+        for (const node of gNet.querySelectorAll(".nv-wire, .nv-dot")) {
+          node.classList.toggle("on", on);
+          node.classList.toggle("off", !on);
+        }
+        if (on) lit.push(gNet);
+      }
+      for (const gNet of lit) netsGroup.appendChild(gNet);
+    }
+    for (const gEl of svg.querySelectorAll("g[data-io-kind]")) {
+      const v = gEl.dataset.ioKind === "in" ? (vals[gEl.dataset.ioLabel] ?? 0) : (wv[gEl.dataset.ioId] ?? 0);
+      const shape = gEl.querySelector(".nv-io");
+      if (shape) {
+        shape.classList.toggle("on", Boolean(v));
+        shape.classList.toggle("off", !v);
+      }
+      const txt = gEl.querySelector(".nv-io-val");
+      if (txt) txt.textContent = v;
+    }
+  }
+
+  function runZoomTransition(nav, newSvg) {
+    const newBodyRect = body.getBoundingClientRect();
+    const newDiagRect = diag.getBoundingClientRect();
+    const newSvgRect = newSvg.getBoundingClientRect();
+    const newW = newSvgRect.width;
+    const newH = newSvgRect.height;
+    if (!newW || !newH) return;
+    const newSvgOffsetX = newSvgRect.left - newDiagRect.left;
+    const newSvgOffsetY = newSvgRect.top - newDiagRect.top;
+
+    // Measure zoom-out target chip BEFORE starting any vertical height animation
+    let targetGroup = null;
+    let targetCx = newSvgOffsetX + newW / 2;
+    let targetCy = newSvgOffsetY + newH / 2;
+    let targetBox = null;
+    if (nav.dir === "out" && nav.targetPartIndex != null) {
+      targetGroup = newSvg.querySelector(`g[data-part-index="${nav.targetPartIndex}"]`);
+      const targetRectEl = targetGroup?.querySelector("rect.nv-part");
+      if (targetRectEl) {
+        const r = targetRectEl.getBoundingClientRect();
+        const attrW = Number(targetRectEl.getAttribute("width")) || r.width;
+        const svgScale = attrW ? r.width / attrW : 1;
+        targetBox = {
+          x: r.left - newDiagRect.left,
+          y: r.top - newDiagRect.top,
+          w: r.width,
+          h: r.height,
+          rx: 6 * svgScale,
+          svgScale,
+        };
+        targetCx = targetBox.x + targetBox.w / 2;
+        targetCy = targetBox.y + targetBox.h / 2;
+      }
+    }
+
+    const anims = [];
+    const overlays = [];
+    diag.classList.add("nv-animating");
+
+    // Full-width container stays horizontally rock-solid; only breathe vertically if height changes
+    if (Math.abs(nav.oldBodyH - newBodyRect.height) > 1) {
+      body.classList.add("nv-animating");
+      anims.push(body.animate(
+        [{ height: `${nav.oldBodyH}px` }, { height: `${newBodyRect.height}px` }],
+        { duration: 400, easing: EASE_OUT },
+      ));
+    }
+    if (Math.abs(nav.oldDiagH - newDiagRect.height) > 1) {
+      anims.push(diag.animate(
+        [{ height: `${nav.oldDiagH}px` }, { height: `${newDiagRect.height}px` }],
+        { duration: 400, easing: EASE_OUT },
+      ));
+    }
+
+    const oldSvg = nav.oldSvg;
+    oldSvg.classList.add("nv-layer-out");
+    Object.assign(oldSvg.style, {
+      left: `${nav.svgOffsetX}px`,
+      top: `${nav.svgOffsetY}px`,
+      width: `${nav.svgW}px`,
+      height: `${nav.svgH}px`,
+      maxWidth: "none",
+      maxHeight: "none",
+    });
+    diag.appendChild(oldSvg);
+    overlays.push(oldSvg);
+
+    newSvg.classList.add("nv-layer-in");
+
+    if (nav.dir === "in" && nav.box) {
+      const box = nav.box;
+      if (nav.clickedGroup) nav.clickedGroup.style.visibility = "hidden";
+
+      // 1. Surrounding parent circuit scales outward away from the clicked chip
+      oldSvg.style.transformOrigin = `${box.cx - nav.svgOffsetX}px ${box.cy - nav.svgOffsetY}px`;
+      anims.push(oldSvg.animate([
+        { transform: "scale(1)", opacity: 1 },
+        { transform: "scale(1.42)", opacity: 0 },
+      ], { duration: 260, easing: EASE_OUT, fill: "forwards" }));
+
+      // 2. Bespoke chip portal: the clicked chip itself grows & opens past the interior
+      const portal = document.createElement("div");
+      portal.className = "nv-portal";
+      Object.assign(portal.style, {
+        left: `${box.x}px`,
+        top: `${box.y}px`,
+        width: `${box.w}px`,
+        height: `${box.h}px`,
+        borderRadius: `${box.rx}px`,
+        borderWidth: `${Math.max(1.5, 2 * box.svgScale)}px`,
+      });
+      if (nav.labelBox) {
+        const lbl = document.createElement("span");
+        lbl.className = "nv-portal-label";
+        lbl.textContent = nav.partLabel;
+        Object.assign(lbl.style, {
+          left: `${nav.labelBox.x}px`,
+          top: `${nav.labelBox.y}px`,
+          fontSize: `${nav.labelBox.fontSize}px`,
+        });
+        portal.appendChild(lbl);
+        anims.push(lbl.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 140, easing: EASE_OUT, fill: "forwards" },
+        ));
+      }
+      diag.appendChild(portal);
+      overlays.push(portal);
+
+      const newCx = newSvgOffsetX + newW / 2;
+      const newCy = newSvgOffsetY + newH / 2;
+      const moveX = (newCx - box.cx) * 0.85;
+      const moveY = (newCy - box.cy) * 0.85;
+      const portalScale = Math.min(3.0, Math.max(2.1, Math.min(newW / Math.max(box.w, 1), newH / Math.max(box.h, 1)) * 0.92));
+
+      anims.push(portal.animate([
+        {
+          transform: "translate(0px, 0px) scale(1)",
+          opacity: 1,
+          backgroundColor: "#d0ebff",
+          boxShadow: "0 2px 6px rgba(28, 126, 214, 0.16)",
+        },
+        {
+          transform: `translate(${moveX * 0.55}px, ${moveY * 0.55}px) scale(${1 + (portalScale - 1) * 0.55})`,
+          opacity: 0.68,
+          backgroundColor: "rgba(231, 245, 255, 0.38)",
+          boxShadow: "0 10px 28px rgba(28, 126, 214, 0.14)",
+          offset: 0.45,
+        },
+        {
+          transform: `translate(${moveX}px, ${moveY}px) scale(${portalScale})`,
+          opacity: 0,
+          backgroundColor: "rgba(231, 245, 255, 0)",
+          boxShadow: "0 16px 36px rgba(28, 126, 214, 0)",
+        },
+      ], { duration: 340, easing: EASE_OUT, fill: "forwards" }));
+
+      // 3. New interior circuit blooms out from the clicked chip's position
+      const startDx = Math.max(-140, Math.min(140, (box.cx - newCx) * 0.45));
+      const startDy = Math.max(-90, Math.min(90, (box.cy - newCy) * 0.45));
+      newSvg.style.transformOrigin = "center center";
+      anims.push(newSvg.animate([
+        { transform: `translate(${startDx}px, ${startDy}px) scale(0.84)`, opacity: 0 },
+        { transform: "translate(0px, 0px) scale(1)", opacity: 1 },
+      ], { duration: 380, delay: 55, easing: EASE_OUT, fill: "backwards" }));
+    } else {
+      // Zooming OUT: collapse interior circuit back into the parent chip we came from
+      const oldCx = nav.svgOffsetX + nav.svgW / 2;
+      const oldCy = nav.svgOffsetY + nav.svgH / 2;
+      const endDx = Math.max(-160, Math.min(160, (targetCx - oldCx) * 0.65));
+      const endDy = Math.max(-110, Math.min(110, (targetCy - oldCy) * 0.65));
+      oldSvg.style.transformOrigin = "center center";
+      anims.push(oldSvg.animate([
+        { transform: "translate(0px, 0px) scale(1)", opacity: 1 },
+        { transform: `translate(${endDx}px, ${endDy}px) scale(0.76)`, opacity: 0 },
+      ], { duration: 300, easing: EASE_OUT, fill: "forwards" }));
+
+      newSvg.style.transformOrigin = `${targetCx - newSvgOffsetX}px ${targetCy - newSvgOffsetY}px`;
+      anims.push(newSvg.animate([
+        { transform: "scale(1.26)", opacity: 0 },
+        { transform: "scale(1)", opacity: 1 },
+      ], { duration: 380, delay: 35, easing: EASE_OUT, fill: "backwards" }));
+
+      if (targetBox && targetGroup) {
+        const ring = document.createElement("div");
+        ring.className = "nv-portal-ring";
+        Object.assign(ring.style, {
+          left: `${targetBox.x}px`,
+          top: `${targetBox.y}px`,
+          width: `${targetBox.w}px`,
+          height: `${targetBox.h}px`,
+          borderRadius: `${targetBox.rx}px`,
+          borderWidth: `${Math.max(1.5, 2 * targetBox.svgScale)}px`,
+        });
+        diag.appendChild(ring);
+        overlays.push(ring);
+        anims.push(ring.animate([
+          { transform: "scale(1.38)", opacity: 0.78 },
+          { transform: "scale(1)", opacity: 0 },
+        ], { duration: 370, easing: EASE_OUT, fill: "forwards" }));
+
+        targetGroup.classList.add("nv-arrived");
+        targetGroup.addEventListener("animationend", () => targetGroup.classList.remove("nv-arrived"), { once: true });
+      }
+    }
+
+    if (table.firstElementChild && table.animate) {
+      anims.push(table.animate(
+        [{ opacity: 0.55 }, { opacity: 1 }],
+        { duration: 220, easing: EASE_OUT },
+      ));
+    }
+
+    const finish = () => {
+      if (activeCleanup !== finish) return;
+      activeCleanup = null;
+      for (const a of anims) { try { a.cancel(); } catch {} }
+      for (const node of overlays) node.remove();
+      body.classList.remove("nv-animating");
+      diag.classList.remove("nv-animating");
+      newSvg.classList.remove("nv-layer-in");
+      newSvg.style.transformOrigin = "";
+      applyZoom();
+    };
+    activeCleanup = finish;
+    Promise.allSettled(anims.map((a) => a.finished)).then(() => {
+      if (activeCleanup === finish) finish();
+    });
   }
 
   // A bus shows as a number in the diagram, so below it every bus input and output is
@@ -681,7 +1106,7 @@ function render({ model, el: root }) {
     if (rows.length) table.appendChild(t);
   }
 
-  const all = () => { stop(); drawCrumbs(); drawDiagram(); drawTable(); drawBuses(); drawClock(); applyZoom(); };
+  const all = () => { stop(); drawCrumbs(); drawTable(); drawBuses(); drawClock(); drawDiagram(true); };
   all();
   model.on("change:graph", all);
   model.on("change:crumbs", drawCrumbs);
@@ -689,7 +1114,7 @@ function render({ model, el: root }) {
   model.on("change:dff_count", () => { drawCrumbs(); drawClock(); });
   model.on("change:time", drawClock);
   model.on("change:history", drawTable);
-  model.on("change:wire_values", () => { drawDiagram(); applyZoom(); drawTable(); syncBuses(); });
+  model.on("change:wire_values", () => { syncDiagramValues(); drawTable(); syncBuses(); });
   model.on("change:values", () => { drawTable(); syncBuses(); });
   model.on("change:rows", () => { drawTable(); drawBuses(); });
 }
