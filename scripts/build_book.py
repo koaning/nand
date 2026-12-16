@@ -123,12 +123,26 @@ def lighten(site):
         config.write_text(text.replace('import pyarrow\\n', 'pyarrow = __import__(\\"pyarrow\\")\\n'))
 
 
+SHARED = ("book.css", "book.js", "fonts.css")  # every chapter's page has the same copy
+
+
+def check_shared():
+    """A Studio page can only use files in its own folder, so each chapter carries a copy of
+    the shared files. Stop if one copy was edited and the others were not."""
+    views = [ROOT / "book" / "studio" / name / "play" for name, *_ in CHAPTERS if (ROOT / "book" / f"{name}.py").exists()]
+    for file in SHARED:
+        differ = [v.parent.name for v in views[1:] if (v / file).read_bytes() != (views[0] / file).read_bytes()]
+        if differ:
+            sys.exit(f"{file} differs between {views[0].parent.name} and {', '.join(differ)}: copy the edited one to every chapter")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("out", nargs="?", default=ROOT / "web-book", type=Path)
     parser.add_argument("--wheel", action="append", default=[], type=Path, help="extra wheel to ship, e.g. nand_native for Pyodide")
     args = parser.parse_args()
     out = args.out.resolve()
+    check_shared()
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)

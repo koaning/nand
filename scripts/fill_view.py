@@ -25,7 +25,7 @@ def fill(notebook: Path, view="play"):
     _, defs = module.app.run()
     page = notebook.parent / "studio" / notebook.stem / view / "index.html"
     html = page.read_text()
-    earlier = [Nand]
+    earlier = list(defs.get("BEFORE", [Nand]))  # what earlier chapters built
     for name, level in defs["LEVELS"].items():
         start = level.starter(earlier)
         first = {

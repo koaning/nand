@@ -1,12 +1,18 @@
 // Which level is on screen lives in the address (#/and), so the back button works.
 // Whether a level is solved comes from the notebook, through the `progress` value.
 // The DOM is built once and only patched afterwards, so every change can animate.
+// Every chapter has the same copy of this file; what differs is on <body>:
+//   data-chapter  the chapter's folder name, for the contents page's progress
+//   data-before   the parts the chapter starts with (built in earlier chapters)
+//   data-unit     what the tally counts ("gates", "chips")
+//   data-next     the next chapter's folder, if it is ready
+const book = document.body.dataset;
 const sections = [...document.querySelectorAll(".level")];
 const levels = sections.map((el) => el.dataset.level);
+const names = sections.map((el) => el.dataset.name);
 const list = document.querySelector("#level-list");
 let progress = [];
 
-const title = (id) => id[0].toUpperCase() + id.slice(1);
 const solved = (i) => Boolean(progress[i]?.solved);
 const current = () => {
   const i = levels.indexOf(location.hash.replace("#/", ""));
@@ -29,7 +35,7 @@ pill.className = "pill";
 list.append(pill);
 const items = levels.map((id, i) => {
   const li = document.createElement("li");
-  li.innerHTML = `<a href="#/${id}"><span class="dot"><span class="num">${i + 1}</span>${CHECK}</span>${title(id)}<span class="cost"></span></a>`;
+  li.innerHTML = `<a href="#/${id}"><span class="dot"><span class="num">${i + 1}</span>${CHECK}</span>${names[i]}<span class="cost"></span></a>`;
   list.append(li);
   return li;
 });
@@ -48,7 +54,7 @@ function draw() {
 
   const done = levels.filter((_, i) => solved(i)).length;
   document.querySelector("#bar-fill").style.transform = `scaleX(${done / levels.length})`;
-  document.querySelector("#tally-text").textContent = `${done} of ${levels.length} gates built`;
+  document.querySelector("#tally-text").textContent = `${done} of ${levels.length} ${book.unit || "chips"} built`;
 
   levels.forEach((id, i) => {
     const p = progress[i];
@@ -57,7 +63,7 @@ function draw() {
     // every level is open from the start: earlier gates are always there to use
     const tray = section.querySelector(".parts");
     if (!tray.children.length) {
-      tray.innerHTML = ["Nand", ...levels.slice(0, i).map(title)].map((n) => `<b>${n}</b>`).join("");
+      tray.innerHTML = [...(book.before || "Nand").split(" "), ...names.slice(0, i)].map((n) => `<b>${n}</b>`).join("");
     }
 
     const score = section.querySelector(".score");
@@ -72,16 +78,17 @@ function draw() {
     const verdict = section.querySelector(".verdict");
     verdict.classList.toggle("solved", solved(i));
     if (p) swap(verdict, solved(i)
-      ? `${CHECK}<span>${title(id)} works. It is made of ${p.nands} Nand gate${p.nands === 1 ? "" : "s"}.</span>`
+      ? `${CHECK}<span>${names[i]} works. It is made of ${p.nands} Nand gate${p.nands === 1 ? "" : "s"}.</span>`
       : `<span>${p?.built ? "Not there yet: some rows differ." : "Fill in the wiring; it is checked as you type."}</span>`);
 
     const next = section.querySelector(".next");
     const last = i === levels.length - 1;
-    next.firstChild.textContent = last ? "Chapter complete" : "Next level";
-    next.href = last ? `#/${id}` : `#/${levels[i + 1]}`;
-    next.setAttribute("aria-disabled", String(last));
+    const end = last && !book.next; // the last level of the last chapter so far
+    next.firstChild.textContent = last ? (end ? "Chapter complete" : "Next chapter") : "Next level";
+    next.href = end ? `#/${id}` : last ? `../${book.next}/index.html` : `#/${levels[i + 1]}`;
+    next.setAttribute("aria-disabled", String(end));
     next.classList.toggle("quiet", !solved(i));
-    next.tabIndex = last ? -1 : 0;
+    next.tabIndex = end ? -1 : 0;
     if (!p) swap(verdict, `<i class="spinner"></i><span>Starting Python in your browser. The first visit takes the longest.</span>`);
   });
 }
@@ -94,7 +101,7 @@ function keep() {
     const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
     for (const p of progress) saved[p.name] = p.source;
     localStorage.setItem(KEY, JSON.stringify(saved));
-    localStorage.setItem(`${KEY}:gates`, JSON.stringify({ done: progress.filter((p) => p.solved).length, of: progress.length }));
+    localStorage.setItem(`${KEY}:${book.chapter}`, JSON.stringify({ done: progress.filter((p) => p.solved).length, of: progress.length }));
   } catch { /* storage switched off: the book still works, it just forgets */ }
 }
 const take = (value) => {

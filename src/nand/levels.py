@@ -23,7 +23,7 @@ from itertools import product
 import anywidget
 import traitlets
 
-from .core import Bit, Chip, chip
+from .core import Bit, Bus, Chip, chip
 
 
 class Editor(anywidget.AnyWidget):
@@ -131,15 +131,19 @@ class Saved(anywidget.AnyWidget):
 # Colours come from the page when it sets them, so the table fits any theme.
 _STYLE = """<style>
 .lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
-.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
-.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
-.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.todo td.yours{opacity:.3}
 .lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
-.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
 .lvl-blank{display:block;max-width:100%;height:auto}
 .lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
 .lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
 .lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
 .lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
@@ -153,12 +157,12 @@ class Attempt:
     level: "Level"
     chip: Chip | None = None
     error: str = ""
-    rows: list = field(default_factory=list)  # (inputs dict, wanted, got)
+    rows: list = field(default_factory=list)  # (inputs dict, wanted dict, got dict or None)
     source: str = ""
 
     @property
     def right(self) -> int:
-        return sum(want == got for _, want, got in self.rows if got is not None)
+        return sum(want == got for _, want, got in self.rows)
 
     @property
     def solved(self) -> bool:
@@ -187,41 +191,127 @@ class Attempt:
         return self.chip if self.solved else stand_in
 
     def _repr_html_(self):
-        """The table to design for. The `yours` column fills in once there is a chip."""
-        ins = self.level.inputs
-        head = "".join(f"<th>{escape(n)}</th>" for n in ins) + "<th class='sep'>wanted</th><th>yours</th><th></th>"
+        """The table to design for. The `yours` columns fill in once there is a chip."""
+        lv = self.level
+        ins, outs = lv.inputs, lv.outputs
+        note = "<th></th>" if lv.notes else ""
+        if len(outs) == 1:
+            head = f"<tr>{note}{''.join(f'<th>{escape(n)}</th>' for n in ins)}<th class='sep'>wanted</th><th>yours</th><th></th></tr>"
+        else:  # a row naming the two groups, then one with the outputs in each
+            span = len(outs)
+            head = (
+                f"<tr>{note}<th class='group' colspan='{len(ins)}'></th><th class='group sep' colspan='{span}'>wanted</th>"
+                f"<th class='group' colspan='{span}'>yours</th><th></th></tr>"
+                f"<tr>{note}{''.join(f'<th>{escape(n)}</th>' for n in ins)}"
+                + "".join(f"<th{' class=sep' if i == 0 else ''}>{escape(o)}</th>" for i, o in enumerate(outs))
+                + "".join(f"<th>{escape(o)}</th>" for o in outs) + "<th></th></tr>"
+            )
         body = ""
-        for values, want, got in self.rows:
+        for r, (values, want, got) in enumerate(self.rows):
             state = "todo" if got is None else "ok" if want == got else "bad"
             mark = {"todo": "", "ok": "✓", "bad": "✗"}[state]
-            cells = "".join(f"<td>{values[n]}</td>" for n in ins)
-            body += (
-                f"<tr class='{state}'>{cells}<td class='sep'>{want}</td>"
-                f"<td>{'·' if got is None else got}</td><td>{mark}</td></tr>"
-            )
-        return f"{_STYLE}<table class='lvl-table'><tr>{head}</tr>{body}</table>"
+            cells = f"<td class='note'>{escape(lv.notes[r])}</td>" if lv.notes else ""
+            cells += "".join(lv._cell(n, values[n]) for n in ins)
+            cells += "".join(lv._cell(o, want[o], "sep" if i == 0 else "") for i, o in enumerate(outs))
+            for o in outs:
+                mine = "·" if got is None else got[o]
+                off = got is not None and got[o] != want[o]
+                cells += lv._cell(o, mine, "yours off" if off else "yours")
+            body += f"<tr class='{state}'>{cells}<td>{mark}</td></tr>"
+        return f"{_STYLE}<table class='lvl-table'>{head}{body}</table>"
+
+
+def _imports(names: list, limit=56) -> str:
+    """`from parts import A, B`, or the names in brackets over several lines when that is too long."""
+    line = f"from parts import {', '.join(names)}"
+    if len(line) <= limit:
+        return line
+    lines = [""]
+    for name in names:
+        if lines[-1] and len(lines[-1]) + len(name) + 6 > limit:
+            lines.append("")
+        lines[-1] += f"{name}, "
+    return "from parts import (\n" + "".join(f"    {l.rstrip()}\n" for l in lines) + ")"
 
 
 @dataclass
 class Level:
+    """One chip to build.
+
+    name, inputs     the function the reader writes: def Mux(a, b, sel)
+    wanted           what it should give, from plain numbers: lambda a, b, sel: b if sel else a.
+                     With several outputs it returns a dict, {"sum": ..., "carry": ...}
+    outputs          the output names; one output is called "out"
+    widths           pins that are buses, e.g. {"a": 16, "out": 16}; the rest are single wires
+    cases            the rows to check, as tuples of input values (or plain values, for one
+                     input). Leave it out to check every combination, which is only sensible
+                     for a handful of input wires
+    numbers          how bus values are written: "bin" (bits), "dec", or "signed" (top bit negative)
+    notes            a word in front of each row, saying what the row is about
+    best             fewest Nands we know of; 0 = don't show
+    """
+
     name: str
     inputs: list
-    wanted: callable  # (ints...) -> int
-    best: int = 0  # fewest Nands we know of; 0 = don't show
+    wanted: callable
+    best: int = 0
+    outputs: list = field(default_factory=lambda: ["out"])
+    widths: dict = field(default_factory=dict)
+    cases: list | None = None
+    numbers: str = "bin"
+    notes: list | None = None
+
+    def width(self, pin: str) -> int:
+        return self.widths.get(pin, 1)
+
+    def _type(self, pin: str) -> str:
+        w = self.width(pin)
+        return "Bit" if w == 1 else f"Bus[{w}]"
+
+    def _cell(self, pin, value, cls=""):
+        w = self.width(pin)
+        if w == 1 or not isinstance(value, int):
+            text = str(value)
+        elif self.numbers == "dec":
+            text = str(value)
+        elif self.numbers == "signed":
+            text = str(value - (1 << w) if value >> (w - 1) else value)
+        else:  # bits, most significant first, in groups of four like the chip view
+            digits = format(value, f"0{w}b")
+            text = " ".join(digits[i:i + 4] for i in range(0, w, 4))
+        cls = f"{cls} bus" if w > 1 else cls
+        return f"<td{f' class={chr(39)}{cls.strip()}{chr(39)}' if cls.strip() else ''}>{escape(text)}</td>"
 
     def starter(self, parts=()) -> str:
         """What the editor starts with. The import line is there to show which parts
         this level allows; `parts` is the module it names."""
-        args = ", ".join(f"{n}: Bit" for n in self.inputs)
-        names = ", ".join(c.name for c in parts)
-        head = f"from parts import {names}\n\n" if names else ""
-        return f"{head}def {self.name}({args}) -> Bit:\n    return ...\n"
+        head = _imports([c.name for c in parts]) if parts else ""
+        args = [f"{n}: {self._type(n)}" for n in self.inputs]
+        if len(self.outputs) == 1:
+            returns, body = self._type(self.outputs[0]), "..."
+        else:
+            returns = "{" + ", ".join(f'"{o}": {self._type(o)}' for o in self.outputs) + "}"
+            body = "{" + ", ".join(f'"{o}": ...' for o in self.outputs) + "}"
+        sig = f"def {self.name}({', '.join(args)}) -> {returns}:"
+        if len(sig) > 56:
+            sig = f"def {self.name}(\n    {', '.join(args)}\n) -> {returns}:"
+        return f"{head}\n\n{sig}\n    return {body}\n" if head else f"{sig}\n    return {body}\n"
+
+    def _cases(self):
+        if self.cases is not None:
+            return [tuple(c) if isinstance(c, (tuple, list)) else (c,) for c in self.cases]
+        return list(product(*(range(2 ** self.width(n)) for n in self.inputs)))
 
     def _rows(self, built=None):
         rows = []
-        for combo in product((0, 1), repeat=len(self.inputs)):
-            got = None if built is None else int(built(*combo))
-            rows.append((dict(zip(self.inputs, combo)), self.wanted(*combo), got))
+        for combo in self._cases():
+            values = {n: v & ((1 << self.width(n)) - 1) for n, v in zip(self.inputs, combo)}
+            want = self.wanted(*combo)
+            if not isinstance(want, dict):
+                want = {self.outputs[0]: want}
+            want = {o: int(want[o]) & ((1 << self.width(o)) - 1) for o in self.outputs}
+            got = None if built is None else {o: int(v) for o, v in built.simulate(**values).items()}
+            rows.append((values, want, got))
         return rows
 
     def attempt(self, source: str, parts: dict) -> Attempt:
@@ -231,28 +321,40 @@ class Level:
         return result
 
     def blank(self):
-        """The chip before anything is wired: its inputs, an empty box, its output."""
-        n = len(self.inputs)
-        h = max(90, 44 * n + 30)
+        """The chip before anything is wired: its inputs, an empty box, its outputs."""
+        ins, outs = self.inputs, self.outputs
+        n = max(len(ins), len(outs))
+        step = 44 if n < 6 else 36
+        h = max(90, step * n + 30)
         mid = h / 2
-        ys = [mid + 44 * (i - (n - 1) / 2) for i in range(n)]
+
+        def ys(k):
+            return [mid + step * (i - (k - 1) / 2) for i in range(k)]
+
+        def wire(pin):
+            return "wire bus" if self.width(pin) > 1 else "wire"
+
         pins = "".join(
             f"<text x='22' y='{y + 4}' class='io-label' text-anchor='end'>{escape(name)}</text>"
             f"<circle cx='42' cy='{y}' r='13' class='io'/><text x='42' y='{y + 4.5}' class='io-val'>0</text>"
-            f"<path d='M55 {y} H150' class='wire'/>"
-            for name, y in zip(self.inputs, ys)
+            f"<path d='M55 {y} H150' class='{wire(name)}'/>"
+            for name, y in zip(ins, ys(len(ins)))
         )
+        pins += "".join(
+            f"<path d='M270 {y} H340' class='{wire(name)}'/><circle cx='353' cy='{y}' r='13' class='io'/>"
+            f"<text x='353' y='{y + 4.5}' class='io-val'>?</text><text x='374' y='{y + 4}' class='io-label'>{escape(name)}</text>"
+            for name, y in zip(outs, ys(len(outs)))
+        )
+        box = max(52, step * n)
         return (
             f"{_STYLE}<svg class='lvl-blank' viewBox='0 0 420 {h}' width='420' height='{h}' role='img' "
-            f"aria-label='{escape(self.name)}, not wired yet'>{pins}"
-            f"<rect x='150' y='{mid - max(26, 22 * n)}' width='120' height='{max(52, 44 * n)}' rx='8' class='box'/>"
-            f"<text x='210' y='{mid + 5}' class='box-label'>{escape(self.name)} ?</text>"
-            f"<path d='M270 {mid} H340' class='wire'/><circle cx='353' cy='{mid}' r='13' class='io'/>"
-            f"<text x='353' y='{mid + 4.5}' class='io-val'>?</text><text x='374' y='{mid + 4}' class='io-label'>out</text></svg>"
+            f"aria-label='{escape(self.name)}, not wired yet'>"
+            f"<rect x='150' y='{mid - box / 2}' width='120' height='{box}' rx='8' class='box'/>{pins}"
+            f"<text x='210' y='{mid + 5}' class='box-label'>{escape(self.name)} ?</text></svg>"
         )
 
     def _attempt(self, source: str, parts: dict) -> Attempt:
-        scope = {"Bit": Bit, **parts}
+        scope = {"Bit": Bit, "Bus": Bus, **parts}
         # `from parts import Nand` works, and only for the parts of this level
         module = types.ModuleType("parts")
         module.__dict__.update(parts)
@@ -268,9 +370,19 @@ class Level:
             fn = scope.get(self.name)
             if not callable(fn):
                 return Attempt(self, error=f"Define a function called {self.name}.")
+            if not isinstance(fn, Chip):  # pins left without a type get the level's
+                pin = lambda n: Bit if self.width(n) == 1 else Bus[self.width(n)]  # noqa: E731
+                hints = {n: pin(n) for n in self.inputs}
+                hints["return"] = pin(self.outputs[0]) if len(self.outputs) == 1 else {o: pin(o) for o in self.outputs}
+                fn.__annotations__ = hints | dict(fn.__annotations__)
             built = fn if isinstance(fn, Chip) else chip(fn)
             if built.inputs != self.inputs:
                 return Attempt(self, error=f"{self.name} should take {', '.join(self.inputs)}.")
+            if built.outputs != self.outputs:
+                return Attempt(self, error=f"{self.name} should give {', '.join(self.outputs)}.")
+            for pin in self.inputs + self.outputs:
+                if built.widths[pin] != self.width(pin):
+                    return Attempt(self, error=f"{pin} should be a {self._type(pin)}.")
             return Attempt(self, chip=built, rows=self._rows(built))
         except Exception as e:  # the reader's code: show what went wrong, in one line
             line = ""

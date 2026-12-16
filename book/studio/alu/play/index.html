@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>From Nand to a computer · Arithmetic</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./book.css">
+  </head>
+  <body data-chapter="alu" data-before="Nand Not And Or Xor Not16 And16 Mux16 Or8Way" data-unit="chips">
+    <div class="layout">
+      <nav class="rail" aria-label="Levels">
+        <a class="book" href="../index.html">From Nand to a computer</a>
+        <p class="label">Chapter 3 · Arithmetic</p>
+        <ol id="level-list"></ol>
+        <div class="tally">
+          <p id="tally-text"></p>
+          <div class="bar"><i id="bar-fill"></i></div>
+        </div>
+      </nav>
+      <main id="app-shell">
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
+      <section class="level" data-level="halfadder" data-name="HalfAdder" hidden>
+        <header class="level-head">
+          <p class="label">Level 1 of 7</p>
+          <h1>HalfAdder</h1>
+          <p class="lede">Add two bits</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>With only 0 and 1 to write with, a computer writes numbers in <b>binary</b>: each place is worth twice the place to its right (1, 2, 4, 8, …) instead of ten times. So two is written 10: one 2 and no 1s.</p>
+              <p>Start adding as small as it gets: two bits, <code>a</code> and <code>b</code>. 0+0 is 0 and 0+1 is 1, but 1+1 is two, written 10, which needs two digits. So a <b>HalfAdder</b> has two outputs: <code>sum</code>, the digit that stays in this place, and <code>carry</code>, the 1 that moves to the next place, like carrying the 1 when you add 7 + 5 on paper.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Look at the <code>sum</code> column, then at the <code>carry</code> column. You built both of those gates in chapter 1.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="halfadder_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way,
+)
+
+def HalfAdder(
+    a: Bit, b: Bit
+) -&gt; {&quot;sum&quot;: Bit, &quot;carry&quot;: Bit}:
+    return {&quot;sum&quot;: ..., &quot;carry&quot;: ...}
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What HalfAdder should do</span><span class="score"></span></div>
+              <marimo-cell name="halfadder_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th class='group' colspan='2'></th><th class='group sep' colspan='2'>wanted</th><th class='group' colspan='2'>yours</th><th></th></tr><tr><th>a</th><th>b</th><th class=sep>sum</th><th>carry</th><th>sum</th><th>carry</th><th></th></tr><tr class='todo'><td>0</td><td>0</td><td class='sep'>0</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td class='sep'>1</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td class='sep'>1</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td class='sep'>0</td><td>1</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your HalfAdder</span><span class="muted"></span></div>
+              <marimo-cell name="halfadder_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='HalfAdder, not wired yet'><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><path d='M270 37.0 H340' class='wire'/><circle cx='353' cy='37.0' r='13' class='io'/><text x='353' y='41.5' class='io-val'>?</text><text x='374' y='41.0' class='io-label'>sum</text><path d='M270 81.0 H340' class='wire'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>carry</text><text x='210' y='64.0' class='box-label'>HalfAdder ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="halfadder" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="fulladder" data-name="FullAdder" hidden>
+        <header class="level-head">
+          <p class="label">Level 2 of 7</p>
+          <h1>FullAdder</h1>
+          <p class="lede">Add three bits</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>To add longer numbers place by place, each place adds its two bits plus the carry coming in from the place to its right. A <b>FullAdder</b> adds three bits: <code>a</code>, <code>b</code> and <code>c</code>, the carry coming in. The most it can make is three, written 11, so <code>sum</code> and <code>carry</code> are still enough.</p>
+              <p>Your HalfAdder is one of your parts. To use a chip with two outputs, keep what it gives back, <code>h = HalfAdder(a, b)</code>, and pick the outputs by name: <code>h.sum</code> and <code>h.carry</code>.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Add <code>a</code> and <code>b</code> with one HalfAdder. Add its sum and <code>c</code> with a second one. The carry out is 1 when either HalfAdder carried.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="fulladder_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder,
+)
+
+def FullAdder(
+    a: Bit, b: Bit, c: Bit
+) -&gt; {&quot;sum&quot;: Bit, &quot;carry&quot;: Bit}:
+    return {&quot;sum&quot;: ..., &quot;carry&quot;: ...}
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What FullAdder should do</span><span class="score"></span></div>
+              <marimo-cell name="fulladder_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th class='group' colspan='3'></th><th class='group sep' colspan='2'>wanted</th><th class='group' colspan='2'>yours</th><th></th></tr><tr><th>a</th><th>b</th><th>c</th><th class=sep>sum</th><th>carry</th><th>sum</th><th>carry</th><th></th></tr><tr class='todo'><td>0</td><td>0</td><td>0</td><td class='sep'>0</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>0</td><td>0</td><td>1</td><td class='sep'>1</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td>0</td><td class='sep'>1</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td>1</td><td class='sep'>0</td><td>1</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td>0</td><td class='sep'>1</td><td>0</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td>1</td><td class='sep'>0</td><td>1</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td>0</td><td class='sep'>0</td><td>1</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td>1</td><td class='sep'>1</td><td>1</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your FullAdder</span><span class="muted"></span></div>
+              <marimo-cell name="fulladder_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 162' width='420' height='162' role='img' aria-label='FullAdder, not wired yet'><rect x='150' y='15.0' width='120' height='132' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><text x='22' y='129.0' class='io-label' text-anchor='end'>c</text><circle cx='42' cy='125.0' r='13' class='io'/><text x='42' y='129.5' class='io-val'>0</text><path d='M55 125.0 H150' class='wire'/><path d='M270 59.0 H340' class='wire'/><circle cx='353' cy='59.0' r='13' class='io'/><text x='353' y='63.5' class='io-val'>?</text><text x='374' y='63.0' class='io-label'>sum</text><path d='M270 103.0 H340' class='wire'/><circle cx='353' cy='103.0' r='13' class='io'/><text x='353' y='107.5' class='io-val'>?</text><text x='374' y='107.0' class='io-label'>carry</text><text x='210' y='86.0' class='box-label'>FullAdder ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="fulladder" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="add16" data-name="Add16" hidden>
+        <header class="level-head">
+          <p class="label">Level 3 of 7</p>
+          <h1>Add16</h1>
+          <p class="lede">Add two numbers</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>A bus can hold a binary number: <code>a[0]</code> is the 1s place, <code>a[1]</code> the 2s, <code>a[2]</code> the 4s, and so on up to <code>a[15]</code>, worth 32768. Sixteen wires cover every whole number from 0 to 65535. The table shows them as ordinary numbers.</p>
+              <p><b>Add16</b> adds two of them the way you add on paper: start at the right, add place by place, and pass the carry along to the left.</p>
+              <p>The last row is no mistake. 65535 + 1 would need a seventeenth wire. There is none, so the last carry falls off the end and the answer rolls over to 0, like a four-digit counter going from 9999 to 0000.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Keep the carry in a name and update it as you go. Bit 0 starts with no carry: 0.</p><pre>out, carry = [], 0
+for i in range(16):
+    step = FullAdder(a[i], b[i], carry)
+    out.append(step.sum)
+    carry = step.carry
+return out</pre></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="add16_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder, FullAdder,
+)
+
+def Add16(a: Bus[16], b: Bus[16]) -&gt; Bus[16]:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Add16 should do</span><span class="score"></span></div>
+              <marimo-cell name="add16_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th>b</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td class='bus'>2</td><td class='bus'>3</td><td class='sep bus'>5</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>1000</td><td class='bus'>234</td><td class='sep bus'>1234</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>255</td><td class='bus'>1</td><td class='sep bus'>256</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>12345</td><td class='bus'>0</td><td class='sep bus'>12345</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>65535</td><td class='bus'>1</td><td class='sep bus'>0</td><td class='yours bus'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Add16</span><span class="muted"></span></div>
+              <marimo-cell name="add16_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='Add16, not wired yet'><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire bus'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire bus'/><path d='M270 59.0 H340' class='wire bus'/><circle cx='353' cy='59.0' r='13' class='io'/><text x='353' y='63.5' class='io-val'>?</text><text x='374' y='63.0' class='io-label'>out</text><text x='210' y='64.0' class='box-label'>Add16 ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="add16" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="inc16" data-name="Inc16" hidden>
+        <header class="level-head">
+          <p class="label">Level 4 of 7</p>
+          <h1>Inc16</h1>
+          <p class="lede">Add one</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>A computer counts up by one so often (it steps through a program that way) that the job gets a chip of its own: <b>Inc16</b>, short for increment, gives <code>a + 1</code>.</p>
+              <p>You can give a chip a plain number where it expects a bus: <code>Add16(a, 5)</code> feeds the bits of 5 into the second input.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>One line, with your Add16.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="inc16_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder, FullAdder, Add16,
+)
+
+def Inc16(a: Bus[16]) -&gt; Bus[16]:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Inc16 should do</span><span class="score"></span></div>
+              <marimo-cell name="inc16_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td class='bus'>0</td><td class='sep bus'>1</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>41</td><td class='sep bus'>42</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>255</td><td class='sep bus'>256</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>65535</td><td class='sep bus'>0</td><td class='yours bus'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Inc16</span><span class="muted"></span></div>
+              <marimo-cell name="inc16_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 90' width='420' height='90' role='img' aria-label='Inc16, not wired yet'><rect x='150' y='19.0' width='120' height='52' rx='8' class='box'/><text x='22' y='49.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='45.0' r='13' class='io'/><text x='42' y='49.5' class='io-val'>0</text><path d='M55 45.0 H150' class='wire bus'/><path d='M270 45.0 H340' class='wire bus'/><circle cx='353' cy='45.0' r='13' class='io'/><text x='353' y='49.5' class='io-val'>?</text><text x='374' y='49.0' class='io-label'>out</text><text x='210' y='50.0' class='box-label'>Inc16 ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="inc16" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="iszero16" data-name="IsZero16" hidden>
+        <header class="level-head">
+          <p class="label">Level 5 of 7</p>
+          <h1>IsZero16</h1>
+          <p class="lede">Is every wire 0?</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p><b>IsZero16</b> gives 1 when all 16 wires of <code>a</code> are 0, and 0 otherwise. The computer will use it to decide things like “stop when the count reaches zero”.</p>
+              <p>Your Or8Way from chapter 2 tells whether any of 8 wires is on. <code>a[:8]</code> is the first eight wires of <code>a</code>, as a bus of its own, and <code>a[8:]</code> is the last eight.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Or8Way each half, then Or the two answers: that is 1 when any wire is on. You want the opposite.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="iszero16_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder, FullAdder, Add16, Inc16,
+)
+
+def IsZero16(a: Bus[16]) -&gt; Bit:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What IsZero16 should do</span><span class="score"></span></div>
+              <marimo-cell name="iszero16_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td class='bus'>0000 0000 0000 0000</td><td class='sep'>1</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='bus'>0000 0000 0000 0001</td><td class='sep'>0</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='bus'>0000 0001 0000 0000</td><td class='sep'>0</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='bus'>1000 0000 0000 0000</td><td class='sep'>0</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='bus'>1111 1111 1111 1111</td><td class='sep'>0</td><td class='yours'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your IsZero16</span><span class="muted"></span></div>
+              <marimo-cell name="iszero16_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 90' width='420' height='90' role='img' aria-label='IsZero16, not wired yet'><rect x='150' y='19.0' width='120' height='52' rx='8' class='box'/><text x='22' y='49.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='45.0' r='13' class='io'/><text x='42' y='49.5' class='io-val'>0</text><path d='M55 45.0 H150' class='wire bus'/><path d='M270 45.0 H340' class='wire'/><circle cx='353' cy='45.0' r='13' class='io'/><text x='353' y='49.5' class='io-val'>?</text><text x='374' y='49.0' class='io-label'>out</text><text x='210' y='50.0' class='box-label'>IsZero16 ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="iszero16" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="prep" data-name="Prep" hidden>
+        <header class="level-head">
+          <p class="label">Level 6 of 7</p>
+          <h1>Prep</h1>
+          <p class="lede">Zero it, flip it</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>The last two levels build the <b>ALU</b>, short for arithmetic logic unit: the part of the computer that does the sums. Before it adds anything, it gets each input ready with two switches. <b>Prep</b> is that step.</p>
+              <p>Prep takes a bus <code>a</code> and two single wires. If <code>zero</code> is 1, <code>a</code> is replaced by 0. Then, if <code>negate</code> is 1, every bit of that is flipped. With both at 1 you get zero, flipped: sixteen ones.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Each switch is a Mux16 choosing between two buses. <code>Mux16(a, 0, zero)</code> is <code>a</code>, or 0 when zero is 1. Do the same again for the flip, with Not16 giving the flipped choice.</p></details>
+            </article>
+          <div class="work wide">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="prep_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder, FullAdder, Add16, Inc16,
+    IsZero16,
+)
+
+def Prep(a: Bus[16], zero: Bit, negate: Bit) -&gt; Bus[16]:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Prep should do</span><span class="score"></span></div>
+              <marimo-cell name="prep_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th>zero</th><th>negate</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td class='bus'>0000 0000 0010 1010</td><td>0</td><td>0</td><td class='sep bus'>0000 0000 0010 1010</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>0000 0000 0010 1010</td><td>0</td><td>1</td><td class='sep bus'>1111 1111 1101 0101</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>0000 0000 0010 1010</td><td>1</td><td>0</td><td class='sep bus'>0000 0000 0000 0000</td><td class='yours bus'>·</td><td></td></tr><tr class='todo'><td class='bus'>0000 0000 0010 1010</td><td>1</td><td>1</td><td class='sep bus'>1111 1111 1111 1111</td><td class='yours bus'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Prep</span><span class="muted"></span></div>
+              <marimo-cell name="prep_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 162' width='420' height='162' role='img' aria-label='Prep, not wired yet'><rect x='150' y='15.0' width='120' height='132' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire bus'/><text x='22' y='85.0' class='io-label' text-anchor='end'>zero</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><text x='22' y='129.0' class='io-label' text-anchor='end'>negate</text><circle cx='42' cy='125.0' r='13' class='io'/><text x='42' y='129.5' class='io-val'>0</text><path d='M55 125.0 H150' class='wire'/><path d='M270 81.0 H340' class='wire bus'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>out</text><text x='210' y='86.0' class='box-label'>Prep ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="prep" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="alu" data-name="ALU" hidden>
+        <header class="level-head">
+          <p class="label">Level 7 of 7</p>
+          <h1>ALU</h1>
+          <p class="lede">One chip, many sums</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>The <b>ALU</b> takes two numbers, <code>x</code> and <code>y</code>, and six switch wires that say what to do with them. It works in three steps:</p>
+              <p>1. Prepare both inputs: <code>zx</code> and <code>nx</code> zero and flip <code>x</code>, <code>zy</code> and <code>ny</code> do the same for <code>y</code>. That is your Prep, twice.<br>2. Compute: when <code>f</code> is 1, add the two (Add16); when it is 0, And them wire by wire (And16).<br>3. Finish: when <code>no</code> is 1, flip every bit of the result. What comes out is <code>out</code>.</p>
+              <p>Two more outputs describe <code>out</code>: <code>zr</code> is 1 when it is zero, and <code>ng</code> is 1 when it is negative. A bus counts as negative when its top wire, <code>out[15]</code>, is 1: sixteen ones stands for -1, and the table shows numbers that way. Each row sets the switches for a different sum, named on the left; subtracting comes out of flipping and adding.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Step by step:</p><pre>a = Prep(x, zx, nx)
+b = Prep(y, zy, ny)
+result = Mux16(And16(a, b), Add16(a, b), f)
+out = Mux16(result, Not16(result), no)
+return {"out": out, "zr": IsZero16(out), "ng": out[15]}</pre></details>
+            </article>
+          <div class="work wide">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="alu_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
+    Nand, Not, And, Or, Xor, Not16, And16, Mux16,
+    Or8Way, HalfAdder, FullAdder, Add16, Inc16,
+    IsZero16, Prep,
+)
+
+def ALU(
+    x: Bus[16], y: Bus[16], zx: Bit, nx: Bit, zy: Bit, ny: Bit, f: Bit, no: Bit
+) -&gt; {&quot;out&quot;: Bus[16], &quot;zr&quot;: Bit, &quot;ng&quot;: Bit}:
+    return {&quot;out&quot;: ..., &quot;zr&quot;: ..., &quot;ng&quot;: ...}
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What ALU should do</span><span class="score"></span></div>
+              <marimo-cell name="alu_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th></th><th class='group' colspan='8'></th><th class='group sep' colspan='3'>wanted</th><th class='group' colspan='3'>yours</th><th></th></tr><tr><th></th><th>x</th><th>y</th><th>zx</th><th>nx</th><th>zy</th><th>ny</th><th>f</th><th>no</th><th class=sep>out</th><th>zr</th><th>ng</th><th>out</th><th>zr</th><th>ng</th><th></th></tr><tr class='todo'><td class='note'>x+y</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td class='sep bus'>10</td><td>0</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>x-y</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td class='sep bus'>4</td><td>0</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>y-x</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td class='sep bus'>-4</td><td>0</td><td>1</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>x+1</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td class='sep bus'>8</td><td>0</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>-x</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td class='sep bus'>-7</td><td>0</td><td>1</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>x&amp;y</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td class='sep bus'>3</td><td>0</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>x|y</td><td class='bus'>7</td><td class='bus'>3</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td class='sep bus'>7</td><td>0</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr><tr class='todo'><td class='note'>0</td><td class='bus'>7</td><td class='bus'>3</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td class='sep bus'>0</td><td>1</td><td>0</td><td class='yours bus'>·</td><td class='yours'>·</td><td class='yours'>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your ALU</span><span class="muted"></span></div>
+              <marimo-cell name="alu_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center;white-space:nowrap}
+.lvl-table th.group{padding-bottom:0}
+.lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
+.lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td.yours{opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:last-child,.lvl-table td.off{color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .wire.bus{stroke-width:4;stroke-dasharray:2 7}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 318' width='420' height='318' role='img' aria-label='ALU, not wired yet'><rect x='150' y='15.0' width='120' height='288' rx='8' class='box'/><text x='22' y='37.0' class='io-label' text-anchor='end'>x</text><circle cx='42' cy='33.0' r='13' class='io'/><text x='42' y='37.5' class='io-val'>0</text><path d='M55 33.0 H150' class='wire bus'/><text x='22' y='73.0' class='io-label' text-anchor='end'>y</text><circle cx='42' cy='69.0' r='13' class='io'/><text x='42' y='73.5' class='io-val'>0</text><path d='M55 69.0 H150' class='wire bus'/><text x='22' y='109.0' class='io-label' text-anchor='end'>zx</text><circle cx='42' cy='105.0' r='13' class='io'/><text x='42' y='109.5' class='io-val'>0</text><path d='M55 105.0 H150' class='wire'/><text x='22' y='145.0' class='io-label' text-anchor='end'>nx</text><circle cx='42' cy='141.0' r='13' class='io'/><text x='42' y='145.5' class='io-val'>0</text><path d='M55 141.0 H150' class='wire'/><text x='22' y='181.0' class='io-label' text-anchor='end'>zy</text><circle cx='42' cy='177.0' r='13' class='io'/><text x='42' y='181.5' class='io-val'>0</text><path d='M55 177.0 H150' class='wire'/><text x='22' y='217.0' class='io-label' text-anchor='end'>ny</text><circle cx='42' cy='213.0' r='13' class='io'/><text x='42' y='217.5' class='io-val'>0</text><path d='M55 213.0 H150' class='wire'/><text x='22' y='253.0' class='io-label' text-anchor='end'>f</text><circle cx='42' cy='249.0' r='13' class='io'/><text x='42' y='253.5' class='io-val'>0</text><path d='M55 249.0 H150' class='wire'/><text x='22' y='289.0' class='io-label' text-anchor='end'>no</text><circle cx='42' cy='285.0' r='13' class='io'/><text x='42' y='289.5' class='io-val'>0</text><path d='M55 285.0 H150' class='wire'/><path d='M270 123.0 H340' class='wire bus'/><circle cx='353' cy='123.0' r='13' class='io'/><text x='353' y='127.5' class='io-val'>?</text><text x='374' y='127.0' class='io-label'>out</text><path d='M270 159.0 H340' class='wire'/><circle cx='353' cy='159.0' r='13' class='io'/><text x='353' y='163.5' class='io-val'>?</text><text x='374' y='163.0' class='io-label'>zr</text><path d='M270 195.0 H340' class='wire'/><circle cx='353' cy='195.0' r='13' class='io'/><text x='353' y='199.5' class='io-val'>?</text><text x='374' y='199.0' class='io-label'>ng</text><text x='210' y='164.0' class='box-label'>ALU ?</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="alu" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      </main>
+    </div>
+    <script type="module" src="./book.js"></script>
+  </body>
+</html>

@@ -437,18 +437,24 @@ function render({ model, el: root }) {
     meta.textContent = `${model.get("nand_count")} Nand` + (dffs ? ` · ${dffs} DFF` : "");
   }
 
-  // A diagram wider than the page is shrunk to fit, so nothing scrolls sideways. The
-  // zoom button (only shown then) switches to full size, scrolling inside the diagram.
+  // A diagram wider than the page is shrunk to fit, so nothing scrolls sideways. In a
+  // plain view (a page around it, like the book) a tall diagram is shrunk to FIT_HEIGHT
+  // as well. The zoom button (only shown then) switches to full size, scrolling inside.
+  const FIT_HEIGHT = 520;
   const zoomBtn = root.querySelector(".nv-zoom");
   let fullSize = false;
   zoomBtn.onclick = () => { fullSize = !fullSize; applyZoom(); };
   function applyZoom() {
     const svg = diag.querySelector("svg");
     if (!svg) return;
+    const fitTall = Boolean(model.get("plain")) && !fullSize;
     svg.style.maxWidth = fullSize ? "none" : "100%";
+    svg.style.maxHeight = fitTall ? `${FIT_HEIGHT}px` : "none";
+    svg.style.width = fitTall ? "auto" : "";
     svg.style.height = fullSize ? "" : "auto";
     const tooWide = Number(svg.getAttribute("width")) > diag.clientWidth + 1;
-    zoomBtn.style.display = tooWide ? "" : "none";
+    const tooTall = Boolean(model.get("plain")) && Number(svg.getAttribute("height")) > FIT_HEIGHT + 1;
+    zoomBtn.style.display = tooWide || tooTall ? "" : "none";
     zoomBtn.textContent = fullSize ? "fit to width" : "full size";
   }
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(applyZoom).observe(root);
