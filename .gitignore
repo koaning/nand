@@ -20,3 +20,8 @@ target/
 *.whl
 .pyodide_build/
 web/
+
+# the hosted course (scripts/launch_course.py): the PocketBase program, its database, the built site
+course/bin/
+course/pb_data/
+course/pb_public/

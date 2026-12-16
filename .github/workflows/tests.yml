@@ -1,0 +1,27 @@
+# Run the tests on every push and pull request. On main they run as the first step of
+# publishing the book instead (pages.yml calls this file), so the book only goes out if they pass.
+# They cover the nand library and the course (tests/test_course.py): the launcher's steps, the
+# database rules against a real PocketBase, and the sign-in script in a real browser.
+name: Tests
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      # the default groups include the Rust engine; the runner comes with cargo
+      - run: uv sync
+      - run: uv run playwright install --with-deps chromium
+      # PocketBase is downloaded by the tests themselves (scripts/launch_course.py, hash-checked)
+      - run: uv run pytest

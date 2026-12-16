@@ -91,3 +91,38 @@ uv run python scripts/check_notebooks.py run                      # `marimo run`
 uv run python scripts/check_notebooks.py edit                     # `marimo edit`
 uv run python scripts/check_notebooks.py web --shots shots/browser  # screenshots, before/after
 ```
+
+## The book as a course with accounts
+
+The book (`book/`, built by `scripts/build_book.py`) is published as a static site that keeps
+a reader's work in their own browser. To run it for your own group of readers, with sign-in
+and progress stored per reader, you need a machine with Python 3 (a laptop, a VM) and:
+
+```sh
+git clone https://github.com/koaning/nand && cd nand
+python3 scripts/launch_course.py                    # serves the course on port 8000
+python3 scripts/launch_course.py admin you@example.com a-long-password
+```
+
+The course is the published book plus accounts, and nothing else. The first command downloads
+[PocketBase](https://pocketbase.io) (a single program that is the web server, the sign-in and
+the database at once) and a copy of the published book, adds one script to each page, and
+serves it. Start it again and it fetches whatever changed in the published book, so the
+course keeps up with the public version by itself. The second command makes you an admin of
+the dashboard at `/_/`, where your readers and their progress are listed.
+
+- `--build` serves the book built from this folder instead (needs `uv`), for changes that are
+  not published yet. `--book URL` points at another published copy, such as a fork's.
+  `--offline` serves the copy from last time.
+- Everything the course knows is in `course/pb_data/` (one SQLite database). Back up that
+  folder; moving it to another machine moves the course.
+- `course/account.js` is the script that is added: the sign-in on the contents page, and
+  copying the browser's saved work to the account and back. `course/pb_migrations/` creates
+  the `progress` table: one row per reader per chapter, which only that reader can read or change.
+- Anyone who can open the page can create an account. For a closed group, turn sign-ups off
+  in the dashboard (Collections > users > API rules > Create) and add readers there yourself.
+- Progress is reported by the reader's browser (that is where the levels are checked), so it
+  is a bookmark, not proof: do not hand out grades on it.
+- Password reset by email needs a mail server: set one in the dashboard under Settings.
+- Put HTTPS in front of it before readers type passwords over the internet. On an exe.dev VM
+  the proxy does that: `ssh exe.dev share port <vm> 8000`, then `ssh exe.dev share set-public <vm>`.

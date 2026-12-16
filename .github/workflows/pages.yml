@@ -1,4 +1,5 @@
-# Build the book (scripts/build_book.py) and publish it with GitHub Pages.
+# Run the tests, then build the book (scripts/build_book.py) and publish it with GitHub Pages.
+# If a test fails nothing is published, and the site stays as it was.
 # The site is static: Python runs in the reader's browser, so Pages only serves files.
 # In the repository settings, set Pages > Source to "GitHub Actions".
 name: Book on GitHub Pages
@@ -18,7 +19,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     env:
       # the Rust engine (the "native" group) needs cargo and is optional; the book runs without it

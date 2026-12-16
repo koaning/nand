@@ -101,8 +101,10 @@ function keep() {
     const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
     for (const p of progress) saved[p.name] = p.source;
     localStorage.setItem(KEY, JSON.stringify(saved));
-    localStorage.setItem(`${KEY}:${book.chapter}`, JSON.stringify({ done: progress.filter((p) => p.solved).length, of: progress.length }));
+    localStorage.setItem(`${KEY}:${book.chapter}`, JSON.stringify({ done: progress.filter((p) => p.solved).length, of: progress.length, levels: progress.map((p) => p.name) }));
   } catch { /* storage switched off: the book still works, it just forgets */ }
+  // the hosted course listens for this, to copy the work to the reader's account (course/account.js)
+  window.dispatchEvent(new CustomEvent("nand-book:kept", { detail: { chapter: book.chapter } }));
 }
 const take = (value) => {
   progress = value;

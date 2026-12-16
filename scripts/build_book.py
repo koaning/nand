@@ -10,10 +10,18 @@ Browser runtime (Python runs in the page, through Pyodide). Two things are added
   wheel (and any extra wheel given with --wheel, such as the Rust engine built for
   Pyodide) is written into a copy of the notebook as text and unpacked when it starts.
 - A contents page listing every chapter, with the reader's progress from their browser.
+
+- files.json, a list of every file with its hash, so scripts/launch_course.py can fetch the
+  published book and keep a copy up to date.
+
+The course with accounts is this same site plus one script tag per page: see add_accounts()
+below, and scripts/launch_course.py which serves it.
 """
 
 import argparse
 import base64
+import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -88,21 +96,45 @@ PAGE = """<!doctype html>
 <main>
   <p class="label">A book you play</p>
   <h1>From Nand to a computer</h1>
-  <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. Your work is kept in this browser.</p>
+  <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. {kept}</p>
   <ol>
 {rows}
   </ol>
 </main>
 <script>
-  for (const el of document.querySelectorAll("[data-chapter]")) {{
-    try {{
-      const p = JSON.parse(localStorage.getItem("nand-book:" + el.dataset.chapter));
-      if (p) {{ el.textContent = p.done + "/" + p.of; el.classList.toggle("done", p.done === p.of); }}
-    }} catch {{}}
+  function show() {{
+    for (const el of document.querySelectorAll("[data-chapter]")) {{
+      try {{
+        const p = JSON.parse(localStorage.getItem("nand-book:" + el.dataset.chapter));
+        if (p) {{ el.textContent = p.done + "/" + p.of; el.classList.toggle("done", p.done === p.of); }}
+      }} catch {{}}
+    }}
   }}
+  show();
+  window.addEventListener("nand-book:pulled", show); // an account's progress arrived (course/account.js)
 </script>
 </html>
 """
+
+KEPT = "Your work is kept in this browser."
+KEPT_ACCOUNT = "Your work is kept in this browser, and in your account once you sign in."
+ACCOUNT = '<script src="{path}account.js" defer></script>\n'
+MANIFEST = "files.json"
+
+
+def add_accounts(site):
+    """Turn a built book into the course: every page also loads course/account.js, which lets
+    a reader sign in and keeps their progress on the server. This is the whole difference
+    between the two, and it only works when PocketBase serves the site (scripts/launch_course.py)."""
+    site = Path(site)
+    shutil.copy(ROOT / "course" / "account.js", site / "account.js")
+    contents = site / "index.html"
+    for page in [contents, *site.glob("*/index.html")]:
+        text = page.read_text()
+        assert text.count("</body>") <= 1 and "account.js\" defer" not in text, f"{page}: not a freshly built page"
+        tag = ACCOUNT.format(path="" if page == contents else "../")
+        text = text.replace("</body>", tag + "</body>") if "</body>" in text else text.replace("</html>", tag + "</html>")
+        page.write_text(text.replace(KEPT, KEPT_ACCOUNT) if page == contents else text)
 
 
 def row(i, name, title, blurb, ready):
@@ -174,7 +206,9 @@ def main():
             print(f"exported {name}")
 
     rows = "\n".join(row(i, *chapter, chapter[0] in ready) for i, chapter in enumerate(CHAPTERS, 1))
-    (out / "index.html").write_text(PAGE.format(rows=rows, first=ready[0]))
+    (out / "index.html").write_text(PAGE.format(rows=rows, first=ready[0], kept=KEPT))
+    files = {f.relative_to(out).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(out.rglob("*")) if f.is_file()}
+    (out / MANIFEST).write_text(json.dumps(files, indent=0))
     print(f"\nDone. Serve it with:  python -m http.server --directory {out} 8000")
 
 
