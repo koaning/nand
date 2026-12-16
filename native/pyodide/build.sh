@@ -5,6 +5,7 @@
 #   native/pyodide/build.sh [work dir, default /tmp/pyodide-work]
 #
 # Needs: rustup, uv, node/npm, network. Build outputs all go to the work dir.
+# With NAND_PYODIDE_ONLY_WHEEL=1 it stops after the nand_native wheel (scripts/build_web.sh).
 set -euo pipefail
 
 PYODIDE=314.0.0          # marimo's bundled Pyodide (marimo/_pyodide/pyodide_constraints.py)
@@ -36,6 +37,7 @@ rustup target add wasm32-unknown-unknown
 rm -rf "$WORK/dist" && mkdir -p "$WORK/dist"
 (cd "$NATIVE" && RUSTUP_TOOLCHAIN=$RUST CARGO_TARGET_DIR="$WORK/target" pyodide build -o "$WORK/dist" .)
 rm -rf "$NATIVE/.pyodide_build"   # pyodide build leaves its compiler symlinks here
+[ "${NAND_PYODIDE_ONLY_WHEEL:-0}" = 1 ] && exit 0
 
 # 4. the pure-Python nand wheel, and nand-core for wasm32-unknown-unknown
 (cd "$ROOT" && uv build -q --wheel --package nand -o "$WORK/dist")

@@ -16,3 +16,4 @@ __marimo__/
 target/
 *.whl
 .pyodide_build/
+web/

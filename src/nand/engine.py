@@ -15,15 +15,51 @@ NAND_ENGINE=python to always use the Python loops.
 from __future__ import annotations
 
 import os
+import sys
 
 from . import core
+
+
+def _load_browser_native():
+    """In the browser (marimo's WebAssembly mode, which runs Python in Pyodide) the Rust
+    engine is a separate file, public/nand_native.whl, that scripts/build_web.sh puts
+    next to the exported notebooks. Fetch it, unpack it and import it. Any problem (no
+    file, a Pyodide it wasn't built for, ...) just means the Python loops are used."""
+    import io
+    import zipfile
+
+    import js  # Pyodide's bridge to JavaScript
+
+    # Python runs in a web worker at <export>/assets/worker-....js
+    url = str(js.location).split("/assets/")[0] + "/public/nand_native.whl"
+    request = js.XMLHttpRequest.new()
+    request.open("GET", url, False)  # synchronous: fine in a worker, and import is synchronous
+    request.responseType = "arraybuffer"
+    request.send(None)
+    if request.status != 200:
+        js.console.log("nand: no native engine next to this page; using the Python loops")
+        return None
+    target = "/tmp/nand_native_web"
+    zipfile.ZipFile(io.BytesIO(js.Uint8Array.new(request.response).to_bytes())).extractall(target)
+    sys.path.insert(0, target)
+    import nand_native
+
+    js.console.log("nand: using the native engine (nand_native)")
+    return nand_native
+
 
 native = None  # the nand_native module, when it is installed and not switched off
 if os.environ.get("NAND_ENGINE", "").lower() != "python":
     try:
         import nand_native as native
     except ImportError:
-        pass
+        if sys.platform == "emscripten":
+            try:
+                native = _load_browser_native()
+            except Exception as e:  # noqa: BLE001 - anything at all: fall back to Python
+                import js
+
+                js.console.log(f"nand: the native engine did not load ({e!r}); using the Python loops")
 from .core import Bits, Outputs, Wire, _resolve
 
 
