@@ -6,7 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anywidget>=0.11.0",
-    "marimo>=0.26.1",
+    "marimo>=0.25.2",
+    "marimo-studio>=0.4.2",
 ]
 
 [build-system]

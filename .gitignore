@@ -11,3 +11,6 @@ wheels/
 
 # marimo session cache
 __marimo__/
+
+# static build of the book (scripts/build_book.py)
+web-book/

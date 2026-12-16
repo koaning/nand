@@ -1,0 +1,168 @@
+"""Build the book as a static website that runs entirely in the reader's browser.
+
+    uv run python scripts/build_book.py [output dir, default web-book/]
+    python -m http.server --directory web-book 8000
+
+Each chapter is a notebook in book/ with a Marimo Studio view; it is exported with the
+Browser runtime (Python runs in the page, through Pyodide). Two things are added on the way:
+
+- The nand package. A page in the browser cannot pip-install from this folder, so the
+  wheel (and any extra wheel given with --wheel, such as the Rust engine built for
+  Pyodide) is written into a copy of the notebook as text and unpacked when it starts.
+- A contents page listing every chapter, with the reader's progress from their browser.
+"""
+
+import argparse
+import base64
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# (folder name, title, what you build). A chapter is playable once book/<name>.py exists.
+CHAPTERS = [
+    ("gates", "Gates", "Not, And, Or and Xor, from one kind of gate"),
+    ("mux", "Choosing and buses", "Pick between signals, and handle 16 wires at once"),
+    ("alu", "Arithmetic", "Add numbers, then build the part that does all the sums"),
+    ("memory", "Memory", "Make a circuit remember a bit, then thousands of them"),
+    ("instructions", "Instructions", "Agree on what the numbers in a program mean"),
+    ("cpu", "The processor", "Wire the parts into a machine that runs programs"),
+    ("assembler", "The assembler", "Write programs as words instead of numbers"),
+    ("stack", "The stack", "A small language on top of the machine"),
+    ("display", "Seeing numbers", "Digits, a register you can inspect, and a screen"),
+]
+
+MARK = "    import marimo as mo\n"
+UNPACK = '''    import sys
+
+    if sys.platform == "emscripten":  # in the browser: unpack the packages that came along
+        import base64
+        import io
+        import zipfile
+
+        import micropip
+
+        for _wheel in {wheels!r}:
+            zipfile.ZipFile(io.BytesIO(base64.b64decode(_wheel))).extractall("/tmp/book-packages")
+        sys.path.insert(0, "/tmp/book-packages")
+        # anywidget is what nand needs and the browser does not have yet
+        await micropip.install("anywidget")
+'''
+
+PAGE = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Nand to a computer</title>
+<link rel="stylesheet" href="{first}/fonts.css">
+<style>
+  :root {{ --n100: #f5f5f5; --n200: #e5e5e5; --n300: #d4d4d4; --n400: #a3a3a3; --n500: #737373; --n700: #404040; --n900: #171717; --ok: #15803d;
+    --mono: "JetBrains Mono", ui-monospace, monospace; --ease-out: cubic-bezier(.23, 1, .32, 1); }}
+  * {{ box-sizing: border-box; }}
+  html {{ -webkit-font-smoothing: antialiased; }}
+  body {{ margin: 0; color: var(--n700); font: 16px/1.65 "Inter", system-ui, sans-serif; letter-spacing: -0.011em; }}
+  main {{ max-width: 680px; margin: 0 auto; padding: 72px 24px; }}
+  .label {{ margin: 0; font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--n400); }}
+  h1 {{ font-size: 36px; font-weight: 600; letter-spacing: -.035em; line-height: 1.1; color: var(--n900); margin: 8px 0 0; }}
+  .lede {{ margin: 12px 0 40px; font-size: 17px; color: var(--n500); max-width: 52ch; text-wrap: pretty; }}
+  ol {{ list-style: none; margin: 0; padding: 0; box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .04); border-radius: 12px; overflow: hidden; }}
+  li + li {{ box-shadow: inset 0 1px var(--n200); }}
+  li > * {{ display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 4px 12px; padding: 14px 18px; text-decoration: none; color: inherit; }}
+  a {{ transition: background-color .15s ease; }}
+  a:active {{ background: var(--n100); }}
+  @media (hover: hover) {{ a:hover {{ background: #fafafa; }} a:hover .go {{ transform: translateX(2px); color: var(--n900); }} }}
+  .n {{ font: 11px var(--mono); color: var(--n400); }}
+  b {{ font-weight: 500; color: var(--n900); }}
+  small {{ grid-column: 2; font-size: 14px; color: var(--n500); }}
+  .go {{ grid-row: 1 / 3; grid-column: 3; align-self: center; font: 11px var(--mono); color: var(--n400); font-variant-numeric: tabular-nums; transition: transform .2s var(--ease-out), color .15s ease; }}
+  .go.done {{ color: var(--ok); }}
+  .soon b, .soon small {{ color: var(--n300); }}
+  @keyframes enter {{ from {{ opacity: 0; transform: translateY(6px); }} }}
+  main > * {{ animation: enter .45s var(--ease-out) backwards; }}
+  ol {{ animation-delay: .08s; }}
+  @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; transition: none !important; }} }}
+</style>
+<main>
+  <p class="label">A book you play</p>
+  <h1>From Nand to a computer</h1>
+  <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. Your work is kept in this browser.</p>
+  <ol>
+{rows}
+  </ol>
+</main>
+<script>
+  for (const el of document.querySelectorAll("[data-chapter]")) {{
+    try {{
+      const p = JSON.parse(localStorage.getItem("nand-book:" + el.dataset.chapter));
+      if (p) {{ el.textContent = p.done + "/" + p.of; el.classList.toggle("done", p.done === p.of); }}
+    }} catch {{}}
+  }}
+</script>
+</html>
+"""
+
+
+def row(i, name, title, blurb, ready):
+    inner = f'<span class="n">{i}</span><b>{title}</b>'
+    if ready:
+        return (f'    <li><a href="{name}/index.html">{inner}<span class="go" data-chapter="{name}">Start →</span>'
+                f"<small>{blurb}</small></a></li>")
+    return f'    <li class="soon"><div>{inner}<span class="go">soon</span><small>{blurb}</small></div></li>'
+
+
+def lighten(site):
+    """Studio's own helper code says `import pyarrow` inside a function it only uses for
+    data tables. The page reads that as "this notebook needs pyarrow" and downloads it with
+    pandas and numpy before starting: 17 MB we never use. Reword the import so it is not
+    picked up. (A workaround for marimo-studio 0.4.2; drop it when the export stops doing this.)"""
+    for config in site.glob("_marimo-studio/views/*/config"):
+        text = config.read_text()
+        config.write_text(text.replace('import pyarrow\\n', 'pyarrow = __import__(\\"pyarrow\\")\\n'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("out", nargs="?", default=ROOT / "web-book", type=Path)
+    parser.add_argument("--wheel", action="append", default=[], type=Path, help="extra wheel to ship, e.g. nand_native for Pyodide")
+    args = parser.parse_args()
+    out = args.out.resolve()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        subprocess.run(["uv", "build", "-q", "--wheel", "-o", work / "dist"], cwd=ROOT, check=True)
+        wheels = [base64.b64encode(w.read_bytes()).decode() for w in [*(work / "dist").glob("nand-*.whl"), *args.wheel]]
+
+        shutil.copytree(ROOT / "book", work / "book", ignore=shutil.ignore_patterns("__marimo__", ".artifacts", ".locks"))
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        ready = []
+        for name, *_ in CHAPTERS:
+            notebook = work / "book" / f"{name}.py"
+            if not notebook.exists():
+                continue
+            subprocess.run(["uv", "run", "python", ROOT / "scripts" / "fill_view.py", notebook], cwd=ROOT, check=True)
+            source = notebook.read_text()
+            assert MARK in source, f"{name}.py: expected its first cell to start with 'import marimo as mo'"
+            source = source.replace("# requires-python", '# dependencies = ["marimo"]\n# requires-python', 1)
+            source = source.replace("@app.cell\ndef _():\n" + MARK, "@app.cell\nasync def _():\n" + MARK + UNPACK.format(wheels=wheels), 1)
+            assert "book-packages" in source
+            notebook.write_text(source)
+            subprocess.run(
+                ["uv", "run", "marimo-studio", "view", "export", "play", "--target", notebook, "--output", out / name, "--runtime", "wasm"],
+                cwd=ROOT, check=True,
+            )
+            lighten(out / name)
+            ready.append(name)
+            print(f"exported {name}")
+
+    rows = "\n".join(row(i, *chapter, chapter[0] in ready) for i, chapter in enumerate(CHAPTERS, 1))
+    (out / "index.html").write_text(PAGE.format(rows=rows, first=ready[0]))
+    print(f"\nDone. Serve it with:  python -m http.server --directory {out} 8000")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

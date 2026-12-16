@@ -131,9 +131,14 @@ class ChipView(anywidget.AnyWidget):
     values = traitlets.Dict().tag(sync=True)  # input pin -> number (set from JS)
     wire_values = traitlets.Dict().tag(sync=True)  # net id -> number (computed here)
 
-    def __init__(self, chip, values=None, **kw):
-        """`values` sets the inputs the view starts with, e.g. {"a": 1, "sel": 1}."""
-        super().__init__(**kw)
+    plain = traitlets.Bool(False).tag(sync=True)
+
+    def __init__(self, chip, values=None, table=True, plain=False, **kw):
+        """`values` sets the inputs the view starts with, e.g. {"a": 1, "sel": 1}.
+        `table=False` leaves the truth table out, for pages that show their own.
+        `plain=True` drops the frame and the line of tips, for pages that supply both."""
+        super().__init__(plain=plain, **kw)
+        self._table = table
         unknown = set(values or {}) - set(chip.inputs)
         if unknown:
             raise TypeError(f"{chip.name} has no inputs named {sorted(unknown)}; inputs are {chip.inputs}")
@@ -158,7 +163,7 @@ class ChipView(anywidget.AnyWidget):
         graph = chip_graph(c)
         self._nets = graph.pop("nets")
         graph["widths"] = {str(k): n["width"] for k, n in self._nets.items()}
-        if not c.is_sequential and c.input_bits <= TABLE_BITS:
+        if self._table and not c.is_sequential and c.input_bits <= TABLE_BITS:
             tt = c.truth_table()
             rows = [[r[k] for k in tt.columns] for r in tt.rows]
         else:

@@ -381,6 +381,7 @@ function layout(graph) {
 
 function render({ model, el: root }) {
   root.classList.add("nand-view");
+  root.classList.toggle("nv-plain", Boolean(model.get("plain")));
   root.innerHTML = `
     <div class="nv-head"><span class="nv-crumbs"></span><span><button class="nv-zoom"></button><span class="nv-meta"></span></span></div>
     <div class="nv-body">

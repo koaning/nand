@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>From Nand to a computer · Gates</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./book.css">
+  </head>
+  <body>
+    <div class="layout">
+      <nav class="rail" aria-label="Levels">
+        <a class="book" href="../index.html">From Nand to a computer</a>
+        <p class="label">Chapter 1 · Gates</p>
+        <ol id="level-list"></ol>
+        <div class="tally">
+          <p id="tally-text"></p>
+          <div class="bar"><i id="bar-fill"></i></div>
+        </div>
+      </nav>
+      <main id="app-shell">
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
+      <section class="level" data-level="not" hidden>
+        <header class="level-head">
+          <p class="label">Level 1 of 4</p>
+          <h1>Not</h1>
+          <p class="lede">One wire in, the opposite out</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p>A <b>wire</b> carries one of two values: <b>0</b> or <b>1</b>. A <b>gate</b> is a small part that reads the values on its input wires and sets the value of its output wire.</p>
+<p>You start with exactly one gate, called <b>Nand</b>. It has two inputs. Its output is 0 only when both inputs are 1; in every other case it is 1.</p>
+<p>Your first job: build <b>Not</b>, a gate with one input <code>a</code> whose output is the opposite of <code>a</code>. You wire parts together by writing <code>Nand(x, y)</code>, where <code>x</code> and <code>y</code> are wires.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>You only have one wire, and Nand wants two inputs. Nothing stops you from plugging the same wire into both.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="not_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import Nand
+
+def Not(a: Bit) -&gt; Bit:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Not should do</span><span class="score"></span></div>
+              <marimo-cell name="not_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td>0</td><td class='sep'>1</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td class='sep'>0</td><td>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Not</span><span class="muted"></span></div>
+              <marimo-cell name="not_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 90' width='420' height='90' role='img' aria-label='Not, not wired yet'><text x='22' y='49.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='45.0' r='13' class='io'/><text x='42' y='49.5' class='io-val'>0</text><path d='M55 45.0 H150' class='wire'/><rect x='150' y='19.0' width='120' height='52' rx='8' class='box'/><text x='210' y='50.0' class='box-label'>Not ?</text><path d='M270 45.0 H340' class='wire'/><circle cx='353' cy='45.0' r='13' class='io'/><text x='353' y='49.5' class='io-val'>?</text><text x='374' y='49.0' class='io-label'>out</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="not" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="and" hidden>
+        <header class="level-head">
+          <p class="label">Level 2 of 4</p>
+          <h1>And</h1>
+          <p class="lede">1 only when both are 1</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p><b>And</b> has two inputs, <code>a</code> and <code>b</code>. Its output is 1 only when <code>a</code> is 1 <em>and</em> <code>b</code> is 1.</p>
+<p>Compare that with Nand: Nand gives 0 in exactly the case where And gives 1, and 1 everywhere else. The Not you just built is now a part you can use, like Nand.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>And is the opposite of Nand, and you own a gate that makes opposites.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="and_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import Nand, Not
+
+def And(a: Bit, b: Bit) -&gt; Bit:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What And should do</span><span class="score"></span></div>
+              <marimo-cell name="and_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th>b</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td>0</td><td>0</td><td class='sep'>0</td><td>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td class='sep'>0</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td class='sep'>0</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td class='sep'>1</td><td>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your And</span><span class="muted"></span></div>
+              <marimo-cell name="and_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='And, not wired yet'><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='210' y='64.0' class='box-label'>And ?</text><path d='M270 59.0 H340' class='wire'/><circle cx='353' cy='59.0' r='13' class='io'/><text x='353' y='63.5' class='io-val'>?</text><text x='374' y='63.0' class='io-label'>out</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="and" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="or" hidden>
+        <header class="level-head">
+          <p class="label">Level 3 of 4</p>
+          <h1>Or</h1>
+          <p class="lede">1 when at least one is 1</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p><b>Or</b> has two inputs. Its output is 1 when <code>a</code> is 1, or <code>b</code> is 1, or both. It is 0 only when both inputs are 0.</p>
+<p>Nand is 0 only when both inputs are <em>1</em>. Or is 0 only when both inputs are <em>0</em>. What could you do to the inputs before they reach the Nand?</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Flip each input with a Not first, then feed both into one Nand.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="or_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import Nand, Not, And
+
+def Or(a: Bit, b: Bit) -&gt; Bit:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Or should do</span><span class="score"></span></div>
+              <marimo-cell name="or_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th>b</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td>0</td><td>0</td><td class='sep'>0</td><td>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td class='sep'>1</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td class='sep'>1</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td class='sep'>1</td><td>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Or</span><span class="muted"></span></div>
+              <marimo-cell name="or_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='Or, not wired yet'><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='210' y='64.0' class='box-label'>Or ?</text><path d='M270 59.0 H340' class='wire'/><circle cx='353' cy='59.0' r='13' class='io'/><text x='353' y='63.5' class='io-val'>?</text><text x='374' y='63.0' class='io-label'>out</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="or" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      <section class="level" data-level="xor" hidden>
+        <header class="level-head">
+          <p class="label">Level 4 of 4</p>
+          <h1>Xor</h1>
+          <p class="lede">1 when the two differ</p>
+        </header>
+        <div class="board">
+          <article class="brief">
+              <p><b>Xor</b> (short for "exclusive or") has two inputs. Its output is 1 when exactly one of them is 1, so when <code>a</code> and <code>b</code> differ.</p>
+<p>It is Or, with one case taken away: the case where both inputs are 1. Every gate you built so far is available.</p>
+            <details class="hint"><summary>Stuck? Show a hint</summary><p>Or(a, b) says "at least one". Nand(a, b) says "not both". Xor is 1 when both of those are 1.</p></details>
+            </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <marimo-cell name="xor_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import Nand, Not, And, Or
+
+def Xor(a: Bit, b: Bit) -&gt; Bit:
+    return ...
+</pre></div></marimo-cell>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal">
+              <div class="panel-title"><span>What Xor should do</span><span class="score"></span></div>
+              <marimo-cell name="xor_table" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><table class='lvl-table'><tr><th>a</th><th>b</th><th class='sep'>wanted</th><th>yours</th><th></th></tr><tr class='todo'><td>0</td><td>0</td><td class='sep'>0</td><td>·</td><td></td></tr><tr class='todo'><td>0</td><td>1</td><td class='sep'>1</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>0</td><td class='sep'>1</td><td>·</td><td></td></tr><tr class='todo'><td>1</td><td>1</td><td class='sep'>0</td><td>·</td><td></td></tr></table></div></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+              <div class="panel-title"><span>Inside your Xor</span><span class="muted"></span></div>
+              <marimo-cell name="xor_chip" data-skeleton="none"><div class='first'><style>
+.lvl-table{border-collapse:collapse;font-family:var(--lvl-mono,ui-monospace,monospace);font-size:14px;font-variant-numeric:tabular-nums}
+.lvl-table th{font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.45;padding:2px 14px 6px;text-align:center}
+.lvl-table td{padding:5px 14px;text-align:center;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
+.lvl-table tr.todo td:nth-last-child(2){opacity:.3}
+.lvl-table tr.ok td:last-child{color:var(--lvl-ok,#15803d)}
+.lvl-table tr.bad td:nth-last-child(-n+2){color:var(--lvl-bad,#dc2626)}
+.lvl-blank{display:block;max-width:100%;height:auto}
+.lvl-blank .wire{fill:none;stroke:#d4d4d4;stroke-width:2;stroke-dasharray:3 5;stroke-linecap:round}
+.lvl-blank .io{fill:#fff;stroke:#d4d4d4;stroke-width:2}
+.lvl-blank .io-val{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+.lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
+.lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
+.lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
+</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='Xor, not wired yet'><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='210' y='64.0' class='box-label'>Xor ?</text><path d='M270 59.0 H340' class='wire'/><circle cx='353' cy='59.0' r='13' class='io'/><text x='353' y='63.5' class='io-val'>?</text><text x='374' y='63.0' class='io-label'>out</text></svg></div></marimo-cell>
+            </div>
+        </div>
+        <footer class="level-foot">
+          <div class="verdict"></div>
+          <a class="next" data-next="xor" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        </footer>
+      </section>
+      </main>
+    </div>
+    <script type="module" src="./book.js"></script>
+  </body>
+</html>
