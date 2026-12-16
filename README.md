@@ -47,3 +47,47 @@ every library chip identical, step by step, and on whole programs.
 interleave other work (e.g. fast black-box parts) between native stretches.
 
 See `native/pyodide/README.md` for building the native engine for the browser.
+
+## The notebooks in the browser
+
+The notebooks also run with no Python installed: marimo's WebAssembly mode runs Python
+inside the browser (with Pyodide), and the Rust engine comes along as a Pyodide build.
+
+```sh
+scripts/build_web.sh                              # -> web/ (about 1 minute; not committed)
+python -m http.server --directory web 8000        # then open http://localhost:8000
+```
+
+How it fits together:
+
+- `scripts/build_web.sh` builds two wheels: `nand` (pure Python) and `nand_native` for
+  Pyodide (the recipe in `native/pyodide/build.sh`; needs `rustup`, and downloads Pyodide's
+  build tools the first time). Then it runs `marimo export html-wasm` on each notebook.
+- The notebooks themselves are not changed. The script exports a temporary copy of each one
+  with a PEP 723 header, `dependencies = ["nand @ <the wheel>"]`. For such a line marimo
+  copies the wheel to `web/public/wheels/` and installs it with micropip when the page opens.
+- The Rust engine goes to `web/public/nand_native.whl`. When `nand.engine` is imported in
+  the browser and `nand_native` isn't installed, it fetches that file, unpacks it and
+  imports it. If anything goes wrong (no such file, a Pyodide it wasn't built for) it
+  uses the Python loops instead; the browser console says which one it took
+  (`nand: using the native engine ...` or `... using the Python loops`).
+  `NAND_WEB_NATIVE=0 scripts/build_web.sh` makes an export without it.
+- The pages load Pyodide and marimo's packages from the internet (cdn.jsdelivr.net).
+
+In headless Chromium on this VM, `Computer.run()` on the CPU chip runs at about
+**235,000 ticks/s** with the native engine and **1,750 ticks/s** on the Python loops.
+
+`scripts/check_notebooks.py` opens every notebook in headless Chromium and works through
+its widgets. It clicks chip inputs and table rows, types bus numbers, ticks the clock,
+opens parts, moves sliders, picks from dropdowns, edits programs and plays the display.
+Each action has to change the page, and no cell may raise an error. It works on the export
+and on local marimo:
+
+```sh
+uv run playwright install chromium                                # once
+uv run python scripts/check_notebooks.py web --speed              # the export in web/
+uv run python scripts/check_notebooks.py web --no-native          # the same, Python loops only
+uv run python scripts/check_notebooks.py run                      # `marimo run`
+uv run python scripts/check_notebooks.py edit                     # `marimo edit`
+uv run python scripts/check_notebooks.py web --shots shots/browser  # screenshots, before/after
+```

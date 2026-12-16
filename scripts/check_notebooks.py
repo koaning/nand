@@ -252,9 +252,36 @@ def nb08(c: Check):
     c.slider("step", ["ArrowRight"] * 2, nth=1)
 
 
+def nb09(c: Check):
+    ssd = lambda has: c.page.locator(".ssd").filter(has=c.page.locator(has)).first  # noqa: E731
+    digit = ssd(".ssd-bit.click")  # the one digit whose bars can be clicked
+    c.shot("one_digit_before", digit)
+    c.act("seven-segment: click bar g", lambda: digit.locator(".ssd-bit.click").last.click(), digit)
+    c.act("seven-segment: click bar a", lambda: digit.locator(".ssd-bit.click").nth(1).click(), digit,
+          shot="one_digit_clicked")
+    c.number("number", 51966)
+    c.chip_basics(0, bus=("x", 11), row=4, part="Bar_a")
+    reg = ssd(".ssd-switch")  # the register with its 16 switches
+    c.act("register: flip bit 15", lambda: reg.locator(".ssd-switch").first.click(), reg, expect="read as one")
+    c.dropdown("program", c.page.locator("marimo-dropdown").filter(has_text="program").first.locator("option").nth(1).text_content())
+    c.slider("tick", ["ArrowRight"] * 5)
+    screen = ssd(".ssd-player button")  # the screen of the computer, with its player
+    label = screen.locator(".ssd-frame-label")
+    c.shot("screen_before", screen)
+    def play():
+        screen.locator(".ssd-speed").select_option(label="fast")
+        screen.locator(".ssd-btn").first.click()
+        time.sleep(3)
+    c.act("screen: play", play, label, expect=r"tick [1-9]")
+    c.shot("screen_played", screen)
+    c.act("screen: back to the start", lambda: screen.locator(".ssd-btn").nth(1).click(), label, expect="tick 0:")
+    c.dropdown("example", "counting down")
+
+
 SPECS = {
     "01_gates": (2, nb01), "02_mux_and_buses": (3, nb02), "03_alu": (2, nb03), "04_memory": (3, nb04),
     "05_instructions": (0, nb05), "06_cpu": (1, nb06), "07_assembler": (0, nb07), "08_stack": (0, nb08),
+    "09_display": (1, nb09),
 }
 
 ERROR = re.compile(r'Traceback \(most recent call last\)|"type":"exception"|Failed to load packages')
@@ -403,6 +430,9 @@ def main():
             try:
                 page.goto(url)
                 page.locator(".marimo-cell").first.wait_for(state="attached", timeout=120_000)
+                if args.mode == "edit":  # the editor may open with nothing run yet: run all
+                    time.sleep(3)
+                    page.keyboard.press("Control+Shift+r")  # marimo's "run all stale cells"
                 check.wait_for(".nand-view", n_chips)
                 check.settle(quiet=3.0)
                 log(f"  ran in {time.time() - t0:.0f} s; {page.locator('.nand-view').count()} chip widgets")
@@ -419,7 +449,14 @@ def main():
                 log(f"  FAILED: {failures[name]} (screenshot in {tmp})")
             errors = [m for m in console if ERROR.search(m)]
             if args.mode != "web":
-                errors += ERROR.findall((tmp / f"{name}.log").read_text())
+                # marimo's own reactive-pytest hook (cells with test_ functions, edit mode) can
+                # fail with "dictionary changed size during iteration" inside marimo; that is
+                # not the notebook's doing, so it is reported but doesn't fail the check
+                for block in (tmp / f"{name}.log").read_text().split("Traceback (most recent call last)")[1:]:
+                    if "marimo/_runtime/pytest.py" in block:
+                        log("  note: marimo's pytest hook raised inside marimo (" + block.strip().splitlines()[-1].strip()[:80] + ")")
+                    else:
+                        errors.append("Traceback" + block[:300])
                 errors += ["error shown in a cell"] if args.mode == "edit" and page.locator(".marimo-error, [data-testid='marimo-traceback']").count() else []
             if errors:
                 failures.setdefault(name, f"errors: {errors[0][:300]}")

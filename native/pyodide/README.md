@@ -53,6 +53,8 @@ Plain WebAssembly (no Python, for driving the core from JavaScript):
 
 ## Loading in Pyodide
 
+`scripts/build_web.sh` (see the main README) uses this wheel in the exported notebooks.
+
 `test-pyodide.mjs` writes the wheel into Pyodide's in-memory file system and runs
 `micropip.install("emfs:/tmp/<wheel>", deps=False)`. In a browser / marimo notebook the same
 works with an http(s) URL to the wheel (the server must send CORS headers), e.g.

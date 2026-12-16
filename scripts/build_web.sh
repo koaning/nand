@@ -39,7 +39,9 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 cd "$ROOT"
 for nb in [0-9][0-9]_*.py; do
   { printf '# /// script\n# dependencies = ["nand @ %s"]\n# ///\n' "$NAND_WHEEL"; cat "$nb"; } > "$WORK/notebooks/$nb"
-  uv run -q marimo export html-wasm "$WORK/notebooks/$nb" -o "$OUT/${nb%.py}.html" --mode run -f >/dev/null
+  # (marimo warns that nand is not in Pyodide's lockfile: expected, it comes from the wheel)
+  uv run -q marimo export html-wasm "$WORK/notebooks/$nb" -o "$OUT/${nb%.py}.html" --mode run -f 2>&1 >/dev/null \
+    | { grep -v -e "not bundled in the Pyodide lockfile" -e "^$" || true; } >&2
   echo "exported $nb"
 done
 if [ "${NAND_WEB_NATIVE:-1}" != 0 ]; then
