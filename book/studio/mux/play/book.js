@@ -6,6 +6,21 @@
 //   data-before   the parts the chapter starts with (built in earlier chapters)
 //   data-unit     what the tally counts ("gates", "chips")
 //   data-next     the next chapter's folder, if it is ready
+// Marimo Studio exports inject <base href="./">, so on .../index.html a relative
+// href="#/level" resolves to .../ and reloads the page instead of firing hashchange.
+if (location.protocol !== "file:" && location.pathname.endsWith("/index.html")) {
+  try {
+    history.replaceState(history.state, "", location.pathname.slice(0, -"index.html".length) + location.search + location.hash);
+  } catch {}
+}
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target?.closest?.('a[href^="#/"]');
+  if (!link || link.getAttribute("aria-disabled") === "true") return;
+  event.preventDefault();
+  location.hash = link.getAttribute("href");
+});
+
 const book = document.body.dataset;
 const sections = [...document.querySelectorAll(".level")];
 const levels = sections.map((el) => el.dataset.level);
@@ -85,7 +100,7 @@ function draw() {
     const last = i === levels.length - 1;
     const end = last && !book.next; // the last level of the last chapter so far
     next.firstChild.textContent = last ? (end ? "Chapter complete" : "Next chapter") : "Next level";
-    next.href = end ? `#/${id}` : last ? `../${book.next}/index.html` : `#/${levels[i + 1]}`;
+    next.href = end ? `#/${id}` : last ? `../${book.next}/` : `#/${levels[i + 1]}`;
     next.setAttribute("aria-disabled", String(end));
     next.classList.toggle("quiet", !solved(i));
     next.tabIndex = end ? -1 : 0;

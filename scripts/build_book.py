@@ -140,7 +140,7 @@ def add_accounts(site):
 def row(i, name, title, blurb, ready):
     inner = f'<span class="n">{i}</span><b>{title}</b>'
     if ready:
-        return (f'    <li><a href="{name}/index.html">{inner}<span class="go" data-chapter="{name}">Start →</span>'
+        return (f'    <li><a href="{name}/">{inner}<span class="go" data-chapter="{name}">Start →</span>'
                 f"<small>{blurb}</small></a></li>")
     return f'    <li class="soon"><div>{inner}<span class="go">soon</span><small>{blurb}</small></div></li>'
 
