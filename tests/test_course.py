@@ -175,6 +175,20 @@ def test_every_chapter_has_the_book_js_that_announces_an_attempt():
         assert 'new CustomEvent("nand-book:kept"' in text and "levels: progress.map" in text, copy
 
 
+def test_chapter_links_use_directory_urls():
+    row = build_book.row(1, "gates", "Gates", "Four gates", True)
+    assert 'href="gates/"' in row and "gates/index.html" not in row
+    build_book.check_shared()
+    chapters = [name for name, *_ in build_book.CHAPTERS if (ROOT / "book" / f"{name}.py").exists()]
+    assert chapters
+    for name in chapters:
+        view = ROOT / "book" / "studio" / name / "play"
+        js = (view / "book.js").read_text()
+        assert "`../${book.next}/`" in js and "`../${book.next}/index.html`" not in js
+        html = (view / "index.html").read_text()
+        assert '<a class="book" href="../">' in html and 'href="../index.html"' not in html
+
+
 # ---- a real PocketBase ----
 
 def call(base, path, body=None, token=None, method=None):
@@ -416,3 +430,144 @@ def test_work_done_while_offline_is_sent_later_and_not_overwritten(browser, cour
     assert stored(page, "nand-book") == {"Not": NOT}
     token = stored(page, "nand-book:auth")["token"]
     assert call(course, "progress/records", token=token)[1]["items"][0]["data"]["sources"] == {"Not": NOT}
+
+
+def test_chapter_directory_url_works_with_pocketbase(browser, course):
+    with urllib.request.urlopen(f"{course}/gates/") as response:
+        assert response.status == 200
+        body = response.read().decode()
+        assert 'data-chapter="gates"' in body
+        assert '<script src="../account.js" defer></script>' in body
+
+    page = visitor(browser, course)
+    enter(page, new_email(), create=True)
+    page.wait_for_selector(".acct span")
+    page.click('a[href="gates/"]')
+    page.wait_for_url(f"{course}/gates/")
+    assert page.evaluate("document.body.dataset.chapter") == "gates"
+    with page.expect_response(lambda r: "progress/records" in r.url and r.request.method == "POST"):
+        page.evaluate("src => attempt({ Not: src }, 1)", NOT)
+
+
+def _chapter_page_with_base_href():
+    levels = "\n".join(
+        f"""
+        <section class="level" data-level="{lid}" data-name="{name}" hidden>
+          <span class="parts"></span>
+          <span class="score"></span>
+          <div class="scope"><span class="muted"></span></div>
+          <p class="error" hidden></p>
+          <div class="verdict"></div>
+          <a class="next" href="#">Next level</a>
+        </section>"""
+        for lid, name in (("not", "Not"), ("and", "And"), ("or", "Or"))
+    )
+    return f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <base href="./">
+  </head>
+  <body data-chapter="gates" data-before="Nand" data-unit="gates" data-next="mux">
+    <nav>
+      <a class="book" href="../">Contents</a>
+      <ol id="level-list"></ol>
+      <p id="tally-text"></p>
+      <i id="bar-fill"></i>
+    </nav>
+    <span id="progress-data" hidden></span>
+    {levels}
+    <script type="module" src="./book.js"></script>
+  </body>
+</html>"""
+
+
+def test_in_chapter_level_links_do_not_reload_with_base_href(browser, tmp_path):
+    folder = tmp_path / "book"
+    folder.mkdir()
+    (folder / "index.html").write_text(CONTENTS)
+    (folder / "gates").mkdir()
+    (folder / "gates" / "index.html").write_text(_chapter_page_with_base_href())
+    (folder / "gates" / "book.js").write_bytes((ROOT / "book" / "studio" / "gates" / "play" / "book.js").read_bytes())
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}/"
+
+    def expect_level(page, level, expected_hash):
+        page.wait_for_function(
+            "([lvl, h]) => location.hash === h && document.querySelector('.level:not([hidden])')?.dataset.level === lvl",
+            arg=[level, expected_hash],
+        )
+
+    try:
+        # 1. Navigate from the contents page by clicking the gates link
+        ctx1 = browser.new_context()
+        page = ctx1.new_page()
+        page.goto(base)
+        page.click('a[href="gates/"]')
+        page.wait_for_selector('section.level[data-level="not"]:not([hidden])')
+        assert page.url.endswith("/gates/")
+        loads = []
+        page.on("load", lambda: loads.append(page.url))
+        page.evaluate("window.__boot = 'alive'")
+
+        page.click('#level-list a[href="#/and"]')
+        expect_level(page, "and", "#/and")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+
+        page.click('section.level[data-level="and"] .next')
+        expect_level(page, "or", "#/or")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+        ctx1.close()
+
+        # 2. Direct visit to /gates/index.html normalizes without reloading and supports go_back()
+        ctx2 = browser.new_context()
+        page = ctx2.new_page()
+        loads = []
+        page.on("load", lambda: loads.append(page.url))
+        page.goto(f"{base}gates/index.html")
+        page.wait_for_selector('section.level[data-level="not"]:not([hidden])')
+        assert len(loads) == 1
+        assert page.url.endswith("/gates/")
+        loads.clear()
+        page.evaluate("window.__boot = 'alive'")
+
+        page.click('#level-list a[href="#/and"]')
+        expect_level(page, "and", "#/and")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+
+        page.click('section.level[data-level="and"] .next')
+        expect_level(page, "or", "#/or")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+
+        page.go_back()
+        expect_level(page, "and", "#/and")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+        ctx2.close()
+
+        # 3. Direct visit to /gates/index.html when history.replaceState throws still switches in-page
+        ctx3 = browser.new_context()
+        page = ctx3.new_page()
+        page.add_init_script("history.replaceState = () => { throw new DOMException('blocked', 'SecurityError'); };")
+        page.goto(f"{base}gates/index.html")
+        page.wait_for_selector('section.level[data-level="not"]:not([hidden])')
+        assert page.url.endswith("/gates/index.html")
+        loads = []
+        page.on("load", lambda: loads.append(page.url))
+        page.evaluate("window.__boot = 'alive'")
+
+        page.click('#level-list a[href="#/and"]')
+        expect_level(page, "and", "#/and")
+        assert loads == []
+        assert page.evaluate("window.__boot") == "alive"
+        ctx3.close()
+    finally:
+        server.shutdown()
