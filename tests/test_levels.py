@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from nand import Nand, gates
+from nand.levels import Editor, part_name
 
 BOOK = Path(__file__).resolve().parent.parent / "book"
 
@@ -158,7 +159,7 @@ def chapter(name):
 @pytest.mark.parametrize("name", ["gates", "mux", "alu", "memory"])
 def test_every_level_solves(name):
     before, levels = chapter(name)
-    parts = {c.name: c for c in before}
+    parts = {part_name(c): c for c in before}
     for level in levels.values():
         start = level.attempt(level.starter(list(parts.values())), parts)
         assert not start.solved and start.error == "Replace the ... with your wiring.", (level.name, start.error)
@@ -178,7 +179,7 @@ def test_wrong_answers_are_marked():
 
 def test_sequential_grading_and_errors():
     before, levels = chapter("memory")
-    parts = {c.name: c for c in before}
+    parts = {part_name(c): c for c in before}
     bit_reg = levels["BitRegister"]
 
     # Combinational pass-through fails with partial ticks and marks wrong cells
@@ -273,3 +274,37 @@ def test_sequential_grading_and_errors():
     )
     assert bad_bank.chip and not bad_bank.solved
     assert 0 < bad_bank.right < len(bad_bank.rows)
+
+
+def test_memory_starter_imports_wire():
+    before, levels = chapter("memory")
+    parts = {part_name(c): c for c in before}
+    bit_reg = levels["BitRegister"]
+
+    starter = bit_reg.starter(before)
+    import_header = starter.split("\n\ndef ")[0]
+    assert "Wire" in import_header
+    start = bit_reg.attempt(starter, parts)
+    assert not start.solved and start.error == "Replace the ... with your wiring."
+
+    # Explicit import of Wire from parts passes
+    explicit = bit_reg.attempt("from parts import DFF, Mux, Wire\n" + SOLUTIONS["BitRegister"], parts)
+    assert explicit.solved, (explicit.error, explicit.rows)
+
+    # Backward compatibility: previously saved solutions omitting Wire from imports still pass
+    compat = bit_reg.attempt("from parts import DFF, Mux\n" + SOLUTIONS["BitRegister"], parts)
+    assert compat.solved, (compat.error, compat.rows)
+
+    # Editor registers Wire with empty input pins for autocomplete
+    editor = Editor(parts=before)
+    assert editor.parts["Wire"] == []
+
+
+@pytest.mark.parametrize("name", ["gates", "mux", "alu"])
+def test_earlier_chapters_do_not_import_wire(name):
+    before, levels = chapter(name)
+    parts = list(before)
+    for level in levels.values():
+        import_header = level.starter(parts).split("\n\ndef ")[0]
+        assert "Wire" not in import_header
+        parts.append(getattr(gates, level.name))

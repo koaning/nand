@@ -14,16 +14,16 @@ app = marimo.App(width="medium")
 @app.cell
 def _():
     import marimo as mo
-    from nand import DFF, ChipView, Nand, gates
-    from nand.levels import Editor, Level, Saved
+    from nand import DFF, ChipView, Nand, Wire, gates
+    from nand.levels import Editor, Level, Saved, part_name
 
-    return ChipView, DFF, Editor, Level, Nand, Saved, gates, mo
+    return ChipView, DFF, Editor, Level, Nand, Saved, Wire, gates, mo, part_name
 
 
 @app.cell
-def _(DFF, Level, Nand, gates):
-    # the parts this chapter starts with: what earlier chapters built, plus the DFF
-    BEFORE = [Nand, DFF, gates.Not, gates.And, gates.Or, gates.Xor, gates.Mux, gates.DMux, gates.Mux16, gates.Inc16]
+def _(DFF, Level, Nand, Wire, gates):
+    # the parts this chapter starts with: what earlier chapters built, plus DFF and Wire
+    BEFORE = [Nand, DFF, Wire, gates.Not, gates.And, gates.Or, gates.Xor, gates.Mux, gates.DMux, gates.Mux16, gates.Inc16]
 
     def register_trace(ticks):
         held, out = 0, []
@@ -172,9 +172,9 @@ def bitregister_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def bitregister_table(BEFORE, LEVELS, gates, bitregister_code):
+def bitregister_table(BEFORE, LEVELS, gates, bitregister_code, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    bitregister_try = LEVELS["BitRegister"].attempt(bitregister_code.value["code"], {c.name: c for c in BEFORE})
+    bitregister_try = LEVELS["BitRegister"].attempt(bitregister_code.value["code"], {part_name(c): c for c in BEFORE})
     bitregister_try
     return (bitregister_try,)
 
@@ -193,9 +193,9 @@ def register_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def register_table(BEFORE, LEVELS, gates, register_code, bitregister_try):
+def register_table(BEFORE, LEVELS, gates, register_code, bitregister_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    register_try = LEVELS["Register"].attempt(register_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister)})
+    register_try = LEVELS["Register"].attempt(register_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister)})
     register_try
     return (register_try,)
 
@@ -214,9 +214,9 @@ def dmux8way_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def dmux8way_table(BEFORE, LEVELS, gates, dmux8way_code, bitregister_try, register_try):
+def dmux8way_table(BEFORE, LEVELS, gates, dmux8way_code, bitregister_try, register_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    dmux8way_try = LEVELS["DMux8Way"].attempt(dmux8way_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register)})
+    dmux8way_try = LEVELS["DMux8Way"].attempt(dmux8way_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register)})
     dmux8way_try
     return (dmux8way_try,)
 
@@ -235,9 +235,9 @@ def mux4way16_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def mux4way16_table(BEFORE, LEVELS, gates, mux4way16_code, bitregister_try, register_try, dmux8way_try):
+def mux4way16_table(BEFORE, LEVELS, gates, mux4way16_code, bitregister_try, register_try, dmux8way_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    mux4way16_try = LEVELS["Mux4Way16"].attempt(mux4way16_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way)})
+    mux4way16_try = LEVELS["Mux4Way16"].attempt(mux4way16_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way)})
     mux4way16_try
     return (mux4way16_try,)
 
@@ -256,9 +256,9 @@ def mux8way16_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def mux8way16_table(BEFORE, LEVELS, gates, mux8way16_code, bitregister_try, register_try, dmux8way_try, mux4way16_try):
+def mux8way16_table(BEFORE, LEVELS, gates, mux8way16_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    mux8way16_try = LEVELS["Mux8Way16"].attempt(mux8way16_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16)})
+    mux8way16_try = LEVELS["Mux8Way16"].attempt(mux8way16_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16)})
     mux8way16_try
     return (mux8way16_try,)
 
@@ -277,9 +277,9 @@ def ram8_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def ram8_table(BEFORE, LEVELS, gates, ram8_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try):
+def ram8_table(BEFORE, LEVELS, gates, ram8_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    ram8_try = LEVELS["RAM8"].attempt(ram8_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16)})
+    ram8_try = LEVELS["RAM8"].attempt(ram8_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16)})
     ram8_try
     return (ram8_try,)
 
@@ -298,9 +298,9 @@ def ram64_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def ram64_table(BEFORE, LEVELS, gates, ram64_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try):
+def ram64_table(BEFORE, LEVELS, gates, ram64_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    ram64_try = LEVELS["RAM64"].attempt(ram64_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16), "RAM8": ram8_try.part(gates.RAM8)})
+    ram64_try = LEVELS["RAM64"].attempt(ram64_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16), "RAM8": ram8_try.part(gates.RAM8)})
     ram64_try
     return (ram64_try,)
 
@@ -319,9 +319,9 @@ def pc_editor(BEFORE, Editor, LEVELS, gates, mo, saved):
 
 
 @app.cell
-def pc_table(BEFORE, LEVELS, gates, pc_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, ram64_try):
+def pc_table(BEFORE, LEVELS, gates, pc_code, bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, ram64_try, part_name):
     # parts: what earlier chapters built, plus the reader's earlier chips (the library's until theirs work)
-    pc_try = LEVELS["PC"].attempt(pc_code.value["code"], {c.name: c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16), "RAM8": ram8_try.part(gates.RAM8), "RAM64": ram64_try.part(gates.RAM64)})
+    pc_try = LEVELS["PC"].attempt(pc_code.value["code"], {part_name(c): c for c in BEFORE} | {"BitRegister": bitregister_try.part(gates.BitRegister), "Register": register_try.part(gates.Register), "DMux8Way": dmux8way_try.part(gates.DMux8Way), "Mux4Way16": mux4way16_try.part(gates.Mux4Way16), "Mux8Way16": mux8way16_try.part(gates.Mux8Way16), "RAM8": ram8_try.part(gates.RAM8), "RAM64": ram64_try.part(gates.RAM64)})
     pc_try
     return (pc_try,)
 
