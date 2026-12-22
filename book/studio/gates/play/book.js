@@ -82,9 +82,13 @@ function draw() {
     }
 
     const score = section.querySelector(".score");
-    score.textContent = p?.built ? `${p.right}/${p.total} rows` : "";
+    score.textContent = p?.built ? `${p.right}/${p.total} ${p.sequential ? "ticks" : "rows"}` : "";
     score.classList.toggle("full", solved(i));
-    section.querySelector(".scope .muted").textContent = p?.built ? "click an input to flip it · click a blue part to look inside" : "nothing wired yet";
+    section.querySelector(".scope .muted").textContent = !p?.built
+      ? "nothing wired yet"
+      : p.dffs
+        ? "set inputs and press tick · click a blue part to look inside"
+        : "click an input to flip it · click a blue part to look inside";
     const error = section.querySelector(".error");
     const message = p?.error && !p.error.startsWith("Replace the ...") ? p.error : "";
     error.hidden = !message;
@@ -92,9 +96,10 @@ function draw() {
 
     const verdict = section.querySelector(".verdict");
     verdict.classList.toggle("solved", solved(i));
+    const dffs = p?.dffs ? ` and ${p.dffs} DFF${p.dffs === 1 ? "" : "s"}` : "";
     if (p) swap(verdict, solved(i)
-      ? `${CHECK}<span>${names[i]} works. It is made of ${p.nands} Nand gate${p.nands === 1 ? "" : "s"}.</span>`
-      : `<span>${p?.built ? "Not there yet: some rows differ." : "Fill in the wiring; it is checked as you type."}</span>`);
+      ? `${CHECK}<span>${names[i]} works. It is made of ${p.nands} Nand gate${p.nands === 1 ? "" : "s"}${dffs}.</span>`
+      : `<span>${p?.built ? `Not there yet: some ${p.sequential ? "ticks" : "rows"} differ.` : "Fill in the wiring; it is checked as you type."}</span>`);
 
     const next = section.querySelector(".next");
     const last = i === levels.length - 1;
