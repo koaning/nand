@@ -102,7 +102,8 @@ class Saved(anywidget.AnyWidget):
     """What the reader wrote on earlier visits: {level name: source}.
 
     The page (book.js) writes each attempt to the browser's own storage under `key`.
-    This widget reads it back once, when the page opens, and hands it to Python:
+    This widget reads it back when the page opens (and again when an account pulls or
+    resets saved work) and hands it to Python:
 
         store = mo.ui.anywidget(Saved())
         store                                  # must be on the page for the reading to happen
@@ -115,17 +116,27 @@ class Saved(anywidget.AnyWidget):
     _esm = """
     export default {
       render({ model }) {
-        let saved = {};
-        try { saved = JSON.parse(localStorage.getItem(model.get("key")) || "{}"); } catch {}
-        model.set("saved", saved);
-        model.set("ready", true);
-        model.save_changes();
+        const send = (bump) => {
+          let saved = {};
+          try { saved = JSON.parse(localStorage.getItem(model.get("key")) || "{}"); } catch {}
+          model.set("saved", saved);
+          model.set("ready", true);
+          if (bump) model.set("rev", (model.get("rev") || 0) + 1);
+          model.save_changes();
+        };
+        send(false);
+        const onPulled = (event) => {
+          if (event.detail?.changed || event.detail?.reset) send(true);
+        };
+        window.addEventListener("nand-book:pulled", onPulled);
+        return () => window.removeEventListener("nand-book:pulled", onPulled);
       },
     };
     """
     key = traitlets.Unicode("nand-book").tag(sync=True)
     saved = traitlets.Dict().tag(sync=True)
     ready = traitlets.Bool(False).tag(sync=True)
+    rev = traitlets.Int(0).tag(sync=True)
 
 
 # Colours come from the page when it sets them, so the table fits any theme.
