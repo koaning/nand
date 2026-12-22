@@ -23,7 +23,7 @@ from itertools import product
 import anywidget
 import traitlets
 
-from .core import Bit, Bus, Chip, chip
+from .core import Bit, Bus, Chip, Wire, chip
 
 
 class Editor(anywidget.AnyWidget):
@@ -136,6 +136,7 @@ _STYLE = """<style>
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -172,6 +173,10 @@ class Attempt:
     def nands(self) -> int:
         return self.chip.nand_count() if self.chip else 0
 
+    @property
+    def dffs(self) -> int:
+        return self.chip.dff_count() if self.chip else 0
+
     def status(self) -> dict:
         """Plain numbers and text, for a page to draw."""
         return {
@@ -181,6 +186,8 @@ class Attempt:
             "right": self.right,
             "total": len(self.rows),
             "nands": self.nands,
+            "dffs": self.dffs,
+            "sequential": self.level.steps is not None,
             "error": self.error,
             "source": self.source,  # the page keeps this, so a reader's work survives a reload
         }
@@ -194,15 +201,19 @@ class Attempt:
         """The table to design for. The `yours` columns fill in once there is a chip."""
         lv = self.level
         ins, outs = lv.inputs, lv.outputs
+        seq = lv.steps is not None
         note = "<th></th>" if lv.notes else ""
+        tick = "<th>t</th>" if seq else ""
+        in_head = "".join(f"<th{' class=sep' if seq and i == 0 else ''}>{escape(n)}</th>" for i, n in enumerate(ins))
         if len(outs) == 1:
-            head = f"<tr>{note}{''.join(f'<th>{escape(n)}</th>' for n in ins)}<th class='sep'>wanted</th><th>yours</th><th></th></tr>"
+            head = f"<tr>{note}{tick}{in_head}<th class='sep'>wanted</th><th>yours</th><th></th></tr>"
         else:  # a row naming the two groups, then one with the outputs in each
             span = len(outs)
+            tick_group = "<th></th>" if seq else ""
             head = (
-                f"<tr>{note}<th class='group' colspan='{len(ins)}'></th><th class='group sep' colspan='{span}'>wanted</th>"
+                f"<tr>{note}{tick_group}<th class='group{' sep' if seq else ''}' colspan='{len(ins)}'></th><th class='group sep' colspan='{span}'>wanted</th>"
                 f"<th class='group' colspan='{span}'>yours</th><th></th></tr>"
-                f"<tr>{note}{''.join(f'<th>{escape(n)}</th>' for n in ins)}"
+                f"<tr>{note}{tick}{in_head}"
                 + "".join(f"<th{' class=sep' if i == 0 else ''}>{escape(o)}</th>" for i, o in enumerate(outs))
                 + "".join(f"<th>{escape(o)}</th>" for o in outs) + "<th></th></tr>"
             )
@@ -211,7 +222,9 @@ class Attempt:
             state = "todo" if got is None else "ok" if want == got else "bad"
             mark = {"todo": "", "ok": "✓", "bad": "✗"}[state]
             cells = f"<td class='note'>{escape(lv.notes[r])}</td>" if lv.notes else ""
-            cells += "".join(lv._cell(n, values[n]) for n in ins)
+            if seq:
+                cells += f"<td class='tick'>{r + 1}</td>"
+            cells += "".join(lv._cell(n, values[n], "sep" if seq and i == 0 else "") for i, n in enumerate(ins))
             cells += "".join(lv._cell(o, want[o], "sep" if i == 0 else "") for i, o in enumerate(outs))
             for o in outs:
                 mine = "·" if got is None else got[o]
@@ -246,6 +259,10 @@ class Level:
     cases            the rows to check, as tuples of input values (or plain values, for one
                      input). Leave it out to check every combination, which is only sensible
                      for a handful of input wires
+    steps            for sequential (clocked) chips: a list of dicts of inputs that change on
+                     each clock cycle (mutually exclusive with `cases`). Unmentioned inputs
+                     carry forward from the previous cycle starting at 0, and `wanted` takes
+                     the list of resolved full input dicts and returns expected outputs per tick
     numbers          how bus values are written: "bin" (bits), "dec", or "signed" (top bit negative)
     notes            a word in front of each row, saying what the row is about
     best             fewest Nands we know of; 0 = don't show
@@ -258,8 +275,13 @@ class Level:
     outputs: list = field(default_factory=lambda: ["out"])
     widths: dict = field(default_factory=dict)
     cases: list | None = None
+    steps: list[dict] | None = None
     numbers: str = "bin"
     notes: list | None = None
+
+    def __post_init__(self):
+        if self.cases is not None and self.steps is not None:
+            raise ValueError(f"{self.name}: set either cases or steps, not both")
 
     def width(self, pin: str) -> int:
         return self.widths.get(pin, 1)
@@ -303,6 +325,26 @@ class Level:
         return list(product(*(range(2 ** self.width(n)) for n in self.inputs)))
 
     def _rows(self, built=None):
+        if self.steps is not None:
+            cur = {n: 0 for n in self.inputs}
+            resolved = []
+            for step in self.steps:
+                cur = cur | {n: int(v) & ((1 << self.width(n)) - 1) for n, v in step.items()}
+                resolved.append(dict(cur))
+            wants = self.wanted(resolved)
+            sim = None if built is None else built.sim()
+            rows = []
+            for step, values, want in zip(self.steps, resolved, wants):
+                if not isinstance(want, dict):
+                    want = {self.outputs[0]: want}
+                want = {o: int(want[o]) & ((1 << self.width(o)) - 1) for o in self.outputs}
+                if sim is None:
+                    got = None
+                else:
+                    sim._step(step)
+                    got = {o: int(v) for o, v in sim._outs().items()}
+                rows.append((values, want, got))
+            return rows
         rows = []
         for combo in self._cases():
             values = {n: v & ((1 << self.width(n)) - 1) for n, v in zip(self.inputs, combo)}
@@ -334,27 +376,29 @@ class Level:
         def wire(pin):
             return "wire bus" if self.width(pin) > 1 else "wire"
 
+        dx = max(0, 8 * max((len(n) for n in ins), default=0) + 6 - 22)
+        w = 420 + dx
         pins = "".join(
-            f"<text x='22' y='{y + 4}' class='io-label' text-anchor='end'>{escape(name)}</text>"
-            f"<circle cx='42' cy='{y}' r='13' class='io'/><text x='42' y='{y + 4.5}' class='io-val'>0</text>"
-            f"<path d='M55 {y} H150' class='{wire(name)}'/>"
+            f"<text x='{22 + dx}' y='{y + 4}' class='io-label' text-anchor='end'>{escape(name)}</text>"
+            f"<circle cx='{42 + dx}' cy='{y}' r='13' class='io'/><text x='{42 + dx}' y='{y + 4.5}' class='io-val'>0</text>"
+            f"<path d='M{55 + dx} {y} H{150 + dx}' class='{wire(name)}'/>"
             for name, y in zip(ins, ys(len(ins)))
         )
         pins += "".join(
-            f"<path d='M270 {y} H340' class='{wire(name)}'/><circle cx='353' cy='{y}' r='13' class='io'/>"
-            f"<text x='353' y='{y + 4.5}' class='io-val'>?</text><text x='374' y='{y + 4}' class='io-label'>{escape(name)}</text>"
+            f"<path d='M{270 + dx} {y} H{340 + dx}' class='{wire(name)}'/><circle cx='{353 + dx}' cy='{y}' r='13' class='io'/>"
+            f"<text x='{353 + dx}' y='{y + 4.5}' class='io-val'>?</text><text x='{374 + dx}' y='{y + 4}' class='io-label'>{escape(name)}</text>"
             for name, y in zip(outs, ys(len(outs)))
         )
         box = max(52, step * n)
         return (
-            f"{_STYLE}<svg class='lvl-blank' viewBox='0 0 420 {h}' width='420' height='{h}' role='img' "
+            f"{_STYLE}<svg class='lvl-blank' viewBox='0 0 {w} {h}' width='{w}' height='{h}' role='img' "
             f"aria-label='{escape(self.name)}, not wired yet'>"
-            f"<rect x='150' y='{mid - box / 2}' width='120' height='{box}' rx='8' class='box'/>{pins}"
-            f"<text x='210' y='{mid + 5}' class='box-label'>{escape(self.name)} ?</text></svg>"
+            f"<rect x='{150 + dx}' y='{mid - box / 2}' width='120' height='{box}' rx='8' class='box'/>{pins}"
+            f"<text x='{210 + dx}' y='{mid + 5}' class='box-label'>{escape(self.name)} ?</text></svg>"
         )
 
     def _attempt(self, source: str, parts: dict) -> Attempt:
-        scope = {"Bit": Bit, "Bus": Bus, **parts}
+        scope = {"Bit": Bit, "Bus": Bus, "Wire": Wire, **parts}
         # `from parts import Nand` works, and only for the parts of this level
         module = types.ModuleType("parts")
         module.__dict__.update(parts)

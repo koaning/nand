@@ -93,6 +93,57 @@ def ALU(x: Bus[16], y: Bus[16], zx, nx, zy, ny, f, no) -> {"out": Bus[16], "zr":
     out = Mux16(result, Not16(result), no)
     return {"out": out, "zr": IsZero16(out), "ng": out[15]}
 """,
+    "BitRegister": """
+def BitRegister(x, load):
+    out = Wire()
+    out.drive(DFF(Mux(out, x, load)))
+    return out
+""",
+    "Register": """
+def Register(x: Bus[16], load) -> Bus[16]:
+    return [BitRegister(b, load) for b in x]
+""",
+    "DMux8Way": """
+def DMux8Way(x, sel: Bus[3]) -> Bus[8]:
+    def split(w, s):
+        if not s:
+            return [w]
+        half = DMux(w, s[-1])
+        return split(half.a, s[:-1]) + split(half.b, s[:-1])
+    return split(x, sel)
+""",
+    "Mux4Way16": """
+def Mux4Way16(a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16], sel: Bus[2]) -> Bus[16]:
+    return Mux16(Mux16(a, b, sel[0]), Mux16(c, d, sel[0]), sel[1])
+""",
+    "Mux8Way16": """
+def Mux8Way16(
+    a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16],
+    e: Bus[16], f: Bus[16], g: Bus[16], h: Bus[16], sel: Bus[3],
+) -> Bus[16]:
+    return Mux16(Mux4Way16(a, b, c, d, sel[:2]), Mux4Way16(e, f, g, h, sel[:2]), sel[2])
+""",
+    "RAM8": """
+def RAM8(x: Bus[16], load, address: Bus[3]) -> Bus[16]:
+    loads = DMux8Way(load, address)
+    registers = [Register(x, one_load) for one_load in loads]
+    return Mux8Way16(*registers, address)
+""",
+    "RAM64": """
+def RAM64(x: Bus[16], load, address: Bus[6]) -> Bus[16]:
+    loads = DMux8Way(load, address[3:])
+    rams = [RAM8(x, one_load, address[:3]) for one_load in loads]
+    return Mux8Way16(*rams, address[3:])
+""",
+    "PC": """
+def PC(x: Bus[16], load, inc, reset) -> Bus[16]:
+    out = Bus.new(16)
+    counted = Mux16(out, Inc16(out), inc)
+    jumped = Mux16(counted, x, load)
+    cleared = Mux16(jumped, 0, reset)
+    out.drive(Register(cleared, 1))
+    return out
+""",
 }
 
 
@@ -104,7 +155,7 @@ def chapter(name):
     return defs.get("BEFORE", [Nand]), defs["LEVELS"]
 
 
-@pytest.mark.parametrize("name", ["gates", "mux", "alu"])
+@pytest.mark.parametrize("name", ["gates", "mux", "alu", "memory"])
 def test_every_level_solves(name):
     before, levels = chapter(name)
     parts = {c.name: c for c in before}
@@ -123,3 +174,80 @@ def test_wrong_answers_are_marked():
     assert "off" in got._repr_html_()
     wrong_shape = levels["Add16"].attempt("def Add16(a: Bit, b): return b", {})
     assert wrong_shape.error == "a should be a Bus[16]."
+
+
+def test_sequential_grading_and_errors():
+    before, levels = chapter("memory")
+    parts = {c.name: c for c in before}
+    bit_reg = levels["BitRegister"]
+
+    # Combinational pass-through fails with partial ticks and marks wrong cells
+    passthrough = bit_reg.attempt("def BitRegister(x, load): return x", parts)
+    assert passthrough.chip and not passthrough.solved
+    assert 0 < passthrough.right < len(passthrough.rows)
+    assert passthrough.dffs == 0
+    html = passthrough._repr_html_()
+    assert "off" in html and "<th>t</th>" in html and "class='tick'" in html
+
+    # DFF ignoring load also fails with partial ticks and reports 1 DFF
+    no_load = bit_reg.attempt("from parts import DFF\ndef BitRegister(x, load): return DFF(x)", parts)
+    assert no_load.chip and not no_load.solved
+    assert 0 < no_load.right < len(no_load.rows)
+    assert no_load.status()["dffs"] == 1
+    assert no_load.status()["sequential"] is True
+    assert "off" in no_load._repr_html_()
+
+    # Feedback loop without a DFF produces a clean error message
+    loop = bit_reg.attempt(
+        "from parts import Mux\ndef BitRegister(x, load):\n    out = Wire()\n    out.drive(Mux(out, x, load))\n    return out\n",
+        parts,
+    )
+    assert loop.chip is None and not loop.solved
+    assert "DFF" in loop.error
+
+    # Undriven Wire() produces a clean error message
+    undriven = bit_reg.attempt("def BitRegister(x, load):\n    out = Wire()\n    return out\n", parts)
+    assert undriven.chip is None and not undriven.solved
+    assert "drive" in undriven.error
+
+    # Solved BitRegister and combinational DMux8Way report accurate dffs and sequential flags
+    solved_bit = bit_reg.attempt("from parts import *\n" + SOLUTIONS["BitRegister"], parts)
+    assert solved_bit.solved
+    assert solved_bit.status()["dffs"] == 1
+    assert solved_bit.status()["sequential"] is True
+
+    dmux = levels["DMux8Way"].attempt("from parts import *\n" + SOLUTIONS["DMux8Way"], parts)
+    assert dmux.solved
+    assert dmux.status()["dffs"] == 0
+    assert dmux.status()["sequential"] is False
+    assert "<th>t</th>" not in dmux._repr_html_()
+
+    # PC with wrong priority order (load after reset, or inc after load) fails
+    pc_parts = parts | {"Register": gates.Register}
+    bad_reset = levels["PC"].attempt(
+        "from parts import *\n"
+        "def PC(x: Bus[16], load, inc, reset) -> Bus[16]:\n"
+        "    out = Bus.new(16)\n"
+        "    counted = Mux16(out, Inc16(out), inc)\n"
+        "    cleared = Mux16(counted, 0, reset)\n"
+        "    jumped = Mux16(cleared, x, load)\n"
+        "    out.drive(Register(jumped, 1))\n"
+        "    return out\n",
+        pc_parts,
+    )
+    assert bad_reset.chip and not bad_reset.solved
+    assert 0 < bad_reset.right < len(bad_reset.rows)
+
+    bad_inc = levels["PC"].attempt(
+        "from parts import *\n"
+        "def PC(x: Bus[16], load, inc, reset) -> Bus[16]:\n"
+        "    out = Bus.new(16)\n"
+        "    jumped = Mux16(out, x, load)\n"
+        "    counted = Mux16(jumped, Inc16(out), inc)\n"
+        "    cleared = Mux16(counted, 0, reset)\n"
+        "    out.drive(Register(cleared, 1))\n"
+        "    return out\n",
+        pc_parts,
+    )
+    assert bad_inc.chip and not bad_inc.solved
+    assert 0 < bad_inc.right < len(bad_inc.rows)
