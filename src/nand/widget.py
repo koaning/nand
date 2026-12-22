@@ -3,12 +3,30 @@ from pathlib import Path
 import anywidget
 import traitlets
 
-from .core import Wire, _resolve
+from .core import Chip, Part, Wire, _new_wires, _resolve
 from .engine import Sim
 
 
 TABLE_BITS = 6  # the widget shows a truth table up to 2**6 rows
 HISTORY_ROWS = 200  # how much of the tick history the widget shows
+
+_PRIMITIVE_VIEWS: dict[Chip, Chip] = {}
+
+
+def _viewable(c: Chip) -> Chip:
+    """Wrap a primitive (Nand, DFF) in a cached 1-part composite so ChipView can draw it."""
+    if not c.is_primitive:
+        return c
+    wrapped = _PRIMITIVE_VIEWS.get(c)
+    if wrapped is None:
+        in_wires = {n: _new_wires(n, c.widths[n]) for n in c.inputs}
+        out_wires = {n: _new_wires(None, c.widths[n]) for n in c.outputs}
+        wrapped = Chip(
+            c.name, c.inputs, c.outputs, [Part(c, in_wires, out_wires)],
+            in_wires=in_wires, out_wires=out_wires, widths=c.widths,
+        )
+        _PRIMITIVE_VIEWS[c] = wrapped
+    return wrapped
 
 
 def _bits(w):
@@ -132,13 +150,17 @@ class ChipView(anywidget.AnyWidget):
     wire_values = traitlets.Dict().tag(sync=True)  # net id -> number (computed here)
 
     plain = traitlets.Bool(False).tag(sync=True)
+    glossary = traitlets.Bool(False).tag(sync=True)
 
-    def __init__(self, chip, values=None, table=True, plain=False, **kw):
+    def __init__(self, chip, values=None, table=True, plain=False, catalog: dict[str, Chip] | None = None, **kw):
         """`values` sets the inputs the view starts with, e.g. {"a": 1, "sel": 1}.
         `table=False` leaves the truth table out, for pages that show their own.
-        `plain=True` drops the frame and the line of tips, for pages that supply both."""
-        super().__init__(plain=plain, **kw)
+        `plain=True` drops the frame and the line of tips, for pages that supply both.
+        `catalog` enables glossary part-switching by name."""
+        super().__init__(plain=plain, glossary=catalog is not None, **kw)
         self._table = table
+        self._catalog = dict(catalog) if catalog is not None else None
+        chip = _viewable(chip)
         unknown = set(values or {}) - set(chip.inputs)
         if unknown:
             raise TypeError(f"{chip.name} has no inputs named {sorted(unknown)}; inputs are {chip.inputs}")
@@ -235,3 +257,9 @@ class ChipView(anywidget.AnyWidget):
             self.sim.reset()
             self.sim.peek(**inputs)
             self._publish()
+        elif "select" in msg and self._catalog:
+            target = self._catalog.get(msg["select"])
+            if target is not None:
+                self._sims = [Sim(_viewable(target))]
+                self._histories = [[]]
+                self._load()

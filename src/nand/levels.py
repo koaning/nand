@@ -13,6 +13,7 @@ levels. Nothing else is in scope, so a level cannot be solved with Python's own
 
 from __future__ import annotations
 
+import random
 import sys
 import traceback
 import types
@@ -23,7 +24,7 @@ from itertools import product
 import anywidget
 import traitlets
 
-from .core import Bit, Bus, Chip, Wire, chip
+from .core import DFF, Bit, Bus, Chip, Nand, Wire, chip
 
 
 class Editor(anywidget.AnyWidget):
@@ -443,3 +444,259 @@ class Level:
             if "Ellipsis" in str(e):
                 return Attempt(self, error="Replace the ... with your wiring.")
             return Attempt(self, error=f"{type(e).__name__}: {e}{line}")
+
+
+# -- Parts glossary ---------------------------------------------------------------
+
+PART_NOTES: dict[str, str] = {
+    "Nand": "0 only when both inputs are 1; 1 in every other case.",
+    "DFF": "Data flip-flop: outputs whatever x was at the last clock tick.",
+    "Not": "One wire in, the opposite out.",
+    "And": "1 only when both inputs are 1.",
+    "Or": "1 when at least one input is 1.",
+    "Xor": "1 when the two inputs differ.",
+    "Mux": "Pick a when sel is 0, or b when sel is 1.",
+    "DMux": "Route x to a when sel is 0, or to b when sel is 1; the other is 0.",
+    "Not16": "Flip all sixteen wires of a bus.",
+    "And16": "And two 16-bit buses, wire by wire.",
+    "Mux16": "Pick between two 16-bit buses with sel.",
+    "Or8Way": "1 if any wire in an 8-bit bus is 1.",
+    "HalfAdder": "Add two bits, returning sum and carry.",
+    "FullAdder": "Add three bits, returning sum and carry.",
+    "Add16": "Add two 16-bit numbers, ignoring overflow.",
+    "Inc16": "Add 1 to a 16-bit number.",
+    "IsZero16": "1 when every wire of a 16-bit bus is 0.",
+    "Prep": "Optionally zero a 16-bit bus, then optionally flip every bit.",
+    "ALU": "Compute one of 18 operations on x and y, with zero and negative flags.",
+    "BitRegister": "Remember one bit: store x when load is 1, otherwise hold.",
+    "Register": "Remember a 16-bit number: store x when load is 1, otherwise hold.",
+    "DMux8Way": "Send x to wire sel of an 8-bit bus; all other wires are 0.",
+    "Mux4Way16": "Pick one of four 16-bit buses using a 2-bit sel.",
+    "Mux8Way16": "Pick one of eight 16-bit buses using a 3-bit sel.",
+    "RAM8": "Eight 16-bit registers addressed by a 3-bit address.",
+    "RAM64": "Sixty-four 16-bit registers addressed by a 6-bit address.",
+    "PC": "A 16-bit counter: reset beats load, load beats inc, otherwise hold.",
+}
+
+
+def _pin_type(width: int) -> str:
+    return "Bit" if width == 1 else f"Bus[{width}]"
+
+
+def chip_signature(c: Chip) -> str:
+    """Format a chip's pins with Bit / Bus[w] types."""
+    args = ", ".join(f"{n}: {_pin_type(c.widths[n])}" for n in c.inputs)
+    if len(c.outputs) == 1:
+        ret = _pin_type(c.widths[c.outputs[0]])
+    else:
+        ret = "{" + ", ".join(f'"{o}": {_pin_type(c.widths[o])}' for o in c.outputs) + "}"
+    return f"{c.name}({args}) -> {ret}"
+
+
+def chip_usage(c: Chip) -> str:
+    """Concise dot-access usage snippet for multi-output chips, empty for single-output chips."""
+    if len(c.outputs) <= 1:
+        return ""
+    var = "res" if "out" in c.outputs else "out"
+    args = ", ".join(c.inputs)
+    fields = ", ".join(f"{var}.{o}" for o in c.outputs)
+    return f"{var} = {c.name}({args})  # {fields}"
+
+
+def _library_parts() -> dict[str, Chip]:
+    from . import gates
+
+    return {"Nand": Nand, "DFF": DFF} | {
+        k: v for k, v in vars(gates).items() if isinstance(v, Chip)
+    }
+
+
+def _equivalent(built: Chip, ref: Chip) -> bool:
+    """Check functional equivalence of `built` against `ref`."""
+    if ref.is_sequential:
+        if not built.is_sequential:
+            return False
+        rng = random.Random(0x5EED)
+        b_sim, r_sim = built.sim(), ref.sim()
+        bit_ins = [n for n in ref.inputs if ref.widths[n] == 1]
+        # Pools for narrow buses (like addresses) so writes and reads revisit the same slots
+        pools = {
+            n: sorted({v & ((1 << ref.widths[n]) - 1) for v in (0, 1, 3, 7, 11, (1 << ref.widths[n]) - 1)})
+            for n in ref.inputs if 2 <= ref.widths[n] <= 6
+        }
+        steps: list[dict[str, int]] = []
+        # Step 0: load / write something non-zero; Step 1: all control bits off, data changed (tests hold)
+        steps.append({n: 1 if ref.widths[n] == 1 else (42 & ((1 << ref.widths[n]) - 1)) for n in ref.inputs})
+        steps.append({n: 0 if ref.widths[n] == 1 else (99 & ((1 << ref.widths[n]) - 1)) for n in ref.inputs})
+        # Single control bit high at a time (catches load/inc/reset priority bugs)
+        for target in bit_ins:
+            step = {n: int(n == target) for n in bit_ins}
+            for n in ref.inputs:
+                if ref.widths[n] > 1:
+                    step[n] = rng.choice(pools[n]) if n in pools else rng.randrange(1 << ref.widths[n])
+            steps.append(step)
+        # Deterministic mixed trace
+        for _ in range(22):
+            step = {}
+            for n in ref.inputs:
+                w = ref.widths[n]
+                if w == 1:
+                    step[n] = rng.randint(0, 1)
+                elif n in pools:
+                    step[n] = rng.choice(pools[n])
+                else:
+                    step[n] = rng.randrange(1 << w)
+            steps.append(step)
+        for step in steps:
+            b_sim._step(step)
+            r_sim._step(step)
+            if b_sim._outs() != r_sim._outs():
+                return False
+        return True
+
+    if built.is_sequential:
+        return False
+    if ref.input_bits <= 6:
+        for combo in product(*(range(1 << ref.widths[n]) for n in ref.inputs)):
+            ins = dict(zip(ref.inputs, combo))
+            if built.simulate(**ins) != ref.simulate(**ins):
+                return False
+        return True
+
+    rng = random.Random(0x5EED)
+    vectors: list[dict[str, int]] = []
+    # Corner patterns
+    for pattern in (0, 0xFFFF, 0xAAAA, 0x5555):
+        vectors.append({n: pattern & ((1 << ref.widths[n]) - 1) for n in ref.inputs})
+    # Single-bit probes on wider inputs
+    for target in ref.inputs:
+        w = ref.widths[target]
+        if w > 1:
+            for bit in sorted({0, w // 2, w - 1}):
+                vec = {n: 0 for n in ref.inputs}
+                vec[target] = 1 << bit
+                vectors.append(vec)
+    # Sweep narrow inputs (selectors, control bits) with random data on other pins
+    for target in ref.inputs:
+        w = ref.widths[target]
+        if w <= 3:
+            base = {n: rng.randrange(1 << ref.widths[n]) for n in ref.inputs}
+            for val in range(1 << w):
+                vectors.append(base | {target: val})
+    # Additional deterministic random samples
+    for _ in range(24):
+        vectors.append({n: rng.randrange(1 << ref.widths[n]) for n in ref.inputs})
+
+    for ins in vectors:
+        if built.simulate(**ins) != ref.simulate(**ins):
+            return False
+    return True
+
+
+def _try_saved_chip(name: str, source: str, ref: Chip, parts: dict[str, Chip]) -> Chip | None:
+    """Safely reconstruct and verify a reader's saved chip from localStorage."""
+    if not isinstance(source, str) or not source.strip():
+        return None
+    available = _library_parts() | dict(parts)
+    available.pop(name, None)
+    scope = {"Bit": Bit, "Bus": Bus, "Wire": Wire, **available}
+    module = types.ModuleType("parts")
+    module.__dict__.update(available)
+    prev_parts = sys.modules.get("parts")
+    sys.modules["parts"] = module
+    try:
+        try:
+            exec(compile(source, f"<{name}>", "exec"), scope)
+        finally:
+            sys.modules.pop("parts", None)
+            if prev_parts is not None:
+                sys.modules["parts"] = prev_parts
+        fn = scope.get(name)
+        if not callable(fn):
+            return None
+        if not isinstance(fn, Chip):
+            pin = lambda n: Bit if ref.widths[n] == 1 else Bus[ref.widths[n]]  # noqa: E731
+            hints = {n: pin(n) for n in ref.inputs}
+            hints["return"] = pin(ref.outputs[0]) if len(ref.outputs) == 1 else {o: pin(o) for o in ref.outputs}
+            fn.__annotations__ = hints | dict(fn.__annotations__)
+        built = fn if isinstance(fn, Chip) else chip(fn)
+        if built.inputs != ref.inputs or built.outputs != ref.outputs:
+            return None
+        if any(built.widths[p] != ref.widths[p] for p in ref.inputs + ref.outputs):
+            return None
+        if not _equivalent(built, ref):
+            return None
+        return built
+    except Exception:
+        return None
+
+
+def _glossary_entry(c: Chip, origin: str, source: str) -> dict:
+    return {
+        "name": c.name,
+        "signature": chip_signature(c),
+        "usage": chip_usage(c),
+        "summary": PART_NOTES.get(c.name, ""),
+        "primitive": bool(c.is_primitive),
+        "sequential": bool(c.is_sequential),
+        "origin": origin,
+        "source": source,
+        "nands": int(c.nand_count()),
+        "dffs": int(c.dff_count()),
+    }
+
+
+def glossary_data(
+    before,
+    levels=None,
+    attempts=(),
+    saved: dict[str, str] | None = None,
+) -> tuple[dict[str, Chip], dict[str, dict]]:
+    """Build (chips, metadata) for the interactive parts glossary.
+
+    Works both statically (with `levels` names and no `attempts`, for scripts/fill_view.py)
+    and live inside a chapter notebook (with `attempts` and `saved` from localStorage).
+    """
+    from . import gates
+
+    chips: dict[str, Chip] = {}
+    entries: dict[str, dict] = {}
+    saved_map = saved if isinstance(saved, dict) else {}
+
+    for c in before:
+        if c.is_primitive:
+            chips[c.name] = c
+            entries[c.name] = _glossary_entry(c, "primitive", "")
+            continue
+        raw = saved_map.get(c.name)
+        built = _try_saved_chip(c.name, raw, c, chips) if raw else None
+        if built is not None:
+            chips[c.name] = built
+            entries[c.name] = _glossary_entry(built, "yours", raw.strip())
+        else:
+            chips[c.name] = c
+            entries[c.name] = _glossary_entry(c, "reference", c.source)
+
+    if attempts:
+        for att in attempts:
+            name = att.level.name
+            if att.solved and att.chip is not None:
+                chips[name] = att.chip
+                entries[name] = _glossary_entry(att.chip, "yours", (att.source or "").strip())
+            else:
+                ref = getattr(gates, name)
+                chips[name] = ref
+                entries[name] = _glossary_entry(ref, "reference", ref.source)
+    elif levels:
+        for item in levels:
+            c = item if isinstance(item, Chip) else getattr(gates, item)
+            if c.name in chips:
+                continue
+            if c.is_primitive:
+                chips[c.name] = c
+                entries[c.name] = _glossary_entry(c, "primitive", "")
+            else:
+                chips[c.name] = c
+                entries[c.name] = _glossary_entry(c, "reference", c.source)
+
+    return chips, entries

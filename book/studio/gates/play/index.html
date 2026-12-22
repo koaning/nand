@@ -17,9 +17,10 @@
           <p id="tally-text"></p>
           <div class="bar"><i id="bar-fill"></i></div>
         </div>
+        <button type="button" class="glossary-btn" id="glossary-open">Parts glossary</button>
       </nav>
       <main id="app-shell">
-        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span><span id="glossary-live" hidden mo-value="glossary"></span></div>
         <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
       <section class="level" data-level="not" data-name="Not" hidden>
         <header class="level-head">
@@ -53,6 +54,7 @@ def Not(a: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -78,6 +80,7 @@ def Not(a: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -130,6 +133,7 @@ def And(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -155,6 +159,7 @@ def And(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -207,6 +212,7 @@ def Or(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -232,6 +238,7 @@ def Or(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -284,6 +291,7 @@ def Xor(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -309,6 +317,7 @@ def Xor(a: Bit, b: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -330,8 +339,38 @@ def Xor(a: Bit, b: Bit) -&gt; Bit:
           <a class="next" data-next="xor" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         </footer>
       </section>
+      <dialog class="glossary" id="glossary-dialog" aria-labelledby="glossary-title">
+        <div class="glossary-head">
+          <div class="glossary-heading">
+            <p class="label">Parts glossary</p>
+            <h2 id="glossary-title"></h2>
+          </div>
+          <button type="button" class="glossary-close" aria-label="Close glossary">&times;</button>
+        </div>
+        <div class="glossary-tabs" role="tablist" aria-label="Available parts"></div>
+        <div class="glossary-body">
+          <div class="glossary-info">
+            <p class="glossary-summary"></p>
+            <div class="glossary-sig-row">
+              <code class="glossary-sig"></code>
+              <span class="glossary-badge"></span>
+              <span class="glossary-meta"></span>
+            </div>
+            <p class="glossary-usage" hidden><code></code></p>
+          </div>
+          <div class="panel glossary-widget-panel">
+            <div class="panel-title"><span>Try it</span><span class="muted glossary-hint"></span></div>
+            <marimo-cell name="glossary_chip" data-skeleton="none"><div class="first"><p class="glossary-wait">Starting Python…</p></div></marimo-cell>
+          </div>
+          <div class="panel glossary-code-panel">
+            <div class="panel-title"><span class="glossary-code-title">Reference solution</span></div>
+            <pre class="glossary-code"><code></code></pre>
+          </div>
+        </div>
+      </dialog>
       </main>
     </div>
+    <script id="glossary-data" type="application/json">{"Nand": {"name": "Nand", "signature": "Nand(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "0 only when both inputs are 1; 1 in every other case.", "primitive": true, "sequential": false, "origin": "primitive", "source": "", "nands": 1, "dffs": 0}, "Not": {"name": "Not", "signature": "Not(a: Bit) -> Bit", "usage": "", "summary": "One wire in, the opposite out.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not(a: Bit) -> Bit:\n    return Nand(a, a)", "nands": 1, "dffs": 0}, "And": {"name": "And", "signature": "And(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 only when both inputs are 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And(a: Bit, b: Bit) -> Bit:\n    return Not(Nand(a, b))", "nands": 2, "dffs": 0}, "Or": {"name": "Or", "signature": "Or(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when at least one input is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Or(a: Bit, b: Bit) -> Bit:\n    return Nand(Not(a), Not(b))", "nands": 3, "dffs": 0}}</script>
     <script type="module" src="./book.js"></script>
   </body>
 </html>

@@ -15,9 +15,9 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
     from nand import ChipView, Nand, gates
-    from nand.levels import Editor, Level, Saved
+    from nand.levels import Editor, Level, Saved, glossary_data
 
-    return ChipView, Editor, Level, Nand, Saved, gates, mo
+    return ChipView, Editor, Level, Nand, Saved, gates, glossary_data, mo
 
 
 @app.cell
@@ -218,6 +218,20 @@ def alu_chip(ChipView, LEVELS, mo, alu_try):
 def _(halfadder_try, fulladder_try, add16_try, inc16_try, iszero16_try, prep_try, alu_try):
     progress = [t.status() for t in (halfadder_try, fulladder_try, add16_try, inc16_try, iszero16_try, prep_try, alu_try,)]
     return (progress,)
+
+
+@app.cell
+def _(BEFORE, add16_try, fulladder_try, glossary_data, halfadder_try, inc16_try, iszero16_try, prep_try, saved):
+    glossary_chips, glossary = glossary_data(
+        BEFORE, attempts=(halfadder_try, fulladder_try, add16_try, inc16_try, iszero16_try, prep_try), saved=saved
+    )
+    return glossary, glossary_chips
+
+
+@app.cell
+def glossary_chip(ChipView, glossary_chips, mo):
+    mo.ui.anywidget(ChipView(next(iter(glossary_chips.values())), table=True, plain=True, catalog=glossary_chips))
+    return
 
 
 if __name__ == "__main__":

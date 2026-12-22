@@ -579,7 +579,11 @@ function render({ model, el: root }) {
     zoomBtn.style.display = tooWide || tooTall ? "" : "none";
     zoomBtn.textContent = fullSize ? "fit to width" : "full size";
   }
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (!activeCleanup) applyZoom(); }).observe(root);
+  let ro = null;
+  if (typeof ResizeObserver !== "undefined") {
+    ro = new ResizeObserver(() => { if (!activeCleanup) applyZoom(); });
+    ro.observe(root);
+  }
 
   let lastOpen = 0;
   function drawDiagram(allowTransition = false) {
@@ -1117,6 +1121,31 @@ function render({ model, el: root }) {
   model.on("change:wire_values", () => { syncDiagramValues(); drawTable(); syncBuses(); });
   model.on("change:values", () => { drawTable(); syncBuses(); });
   model.on("change:rows", () => { drawTable(); drawBuses(); });
+
+  let onSelect = null;
+  let onClose = null;
+  if (model.get("glossary")) {
+    onSelect = (event) => {
+      const name = event.detail?.name;
+      if (!name) return;
+      stop();
+      drillStack.length = 0;
+      pendingNav = null;
+      model.send({ select: name });
+    };
+    onClose = () => { stop(); };
+    window.addEventListener("nand-glossary:select", onSelect);
+    window.addEventListener("nand-glossary:close", onClose);
+    window.dispatchEvent(new CustomEvent("nand-glossary:ready"));
+  }
+
+  return () => {
+    stop();
+    cleanupTransition();
+    ro?.disconnect();
+    if (onSelect) window.removeEventListener("nand-glossary:select", onSelect);
+    if (onClose) window.removeEventListener("nand-glossary:close", onClose);
+  };
 }
 
 export default { render };

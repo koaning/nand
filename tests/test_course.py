@@ -15,6 +15,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -569,5 +570,120 @@ def test_in_chapter_level_links_do_not_reload_with_base_href(browser, tmp_path):
         assert loads == []
         assert page.evaluate("window.__boot") == "alive"
         ctx3.close()
+    finally:
+        server.shutdown()
+
+
+def test_every_chapter_page_has_glossary_markup_and_static_data():
+    build_book.check_shared()
+    chapters = [name for name, *_ in build_book.CHAPTERS if (ROOT / "book" / f"{name}.py").exists()]
+    assert chapters == ["gates", "mux", "alu", "memory"]
+    for name in chapters:
+        html = (ROOT / "book" / "studio" / name / "play" / "index.html").read_text()
+        assert 'id="glossary-open"' in html
+        assert 'id="glossary-dialog"' in html
+        assert '<marimo-cell name="glossary_chip"' in html
+        assert 'mo-value="glossary"' in html
+        m = re.search(r'<script id="glossary-data" type="application/json">(.*?)</script>', html, re.S)
+        assert m, f"{name}: missing #glossary-data"
+        data = json.loads(m.group(1))
+        assert "Nand" in data and data["Nand"]["origin"] == "primitive"
+        before = re.search(r'data-before="([^"]+)"', html).group(1).split()
+        level_names = re.findall(r'<section class="level"[^>]*data-name="([^"]+)"', html)
+        assert list(data.keys()) == before + level_names[:-1]
+
+
+def test_parts_glossary_modal_in_browser(browser, tmp_path):
+    serve_root = tmp_path / "site"
+    mem_dir = serve_root / "memory"
+    mem_dir.mkdir(parents=True)
+    src_dir = ROOT / "book" / "studio" / "memory" / "play"
+    for fname in ("index.html", "book.js", "book.css", "fonts.css"):
+        (mem_dir / fname).write_bytes((src_dir / fname).read_bytes())
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve_root))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    try:
+        ctx = browser.new_context(viewport={"width": 1280, "height": 860})
+        page = ctx.new_page()
+        page.add_init_script("""
+          window.__events = [];
+          window.addEventListener("nand-glossary:select", (e) => window.__events.push(["select", e.detail?.name]));
+          window.addEventListener("nand-glossary:close", () => window.__events.push(["close"]));
+        """)
+        page.goto(f"{base}/memory/#/dmux8way")
+        page.wait_for_selector('section.level[data-level="dmux8way"]:not([hidden])')
+
+        # Sidebar button and clickable part pills exist
+        assert page.locator("#glossary-open").is_visible()
+        dmux_pill = page.locator('section.level[data-level="dmux8way"] .part-pill[data-part="DMux"]')
+        assert dmux_pill.is_visible()
+
+        # Click DMux pill -> modal opens directly to DMux
+        dmux_pill.click()
+        page.wait_for_selector("#glossary-dialog[open]")
+        assert page.text_content("#glossary-title") == "DMux"
+        assert "DMux(x: Bit, sel: Bit)" in page.text_content(".glossary-sig")
+        usage = page.locator(".glossary-usage")
+        assert usage.is_visible()
+        usage_text = usage.text_content()
+        assert ".a" in usage_text and ".b" in usage_text
+        assert page.locator(".glossary-code-panel").is_visible()
+        assert "def DMux(" in page.text_content(".glossary-code")
+
+        events = page.evaluate("window.__events")
+        assert events[-1] == ["select", "DMux"]
+
+        # Tabs show only the 12 earlier parts (Nand through Register), never DMux8Way or later
+        tabs = page.locator(".glossary-tabs .glossary-tab").all_text_contents()
+        assert tabs == [
+            "Nand", "DFF", "Not", "And", "Or", "Xor", "Mux", "DMux", "Mux16", "Inc16",
+            "BitRegister", "Register",
+        ]
+        assert "DMux8Way" not in tabs and "PC" not in tabs
+
+        # Switch to BitRegister (sequential built chip)
+        page.click('.glossary-tabs .glossary-tab[data-part="BitRegister"]')
+        assert page.text_content("#glossary-title") == "BitRegister"
+        assert page.locator(".glossary-code-panel").is_visible()
+        assert "def BitRegister(" in page.text_content(".glossary-code")
+        assert "tick" in page.text_content(".glossary-hint")
+        assert page.evaluate("window.__events")[-1] == ["select", "BitRegister"]
+
+        # Switch to DFF (primitive) -> hides code panel
+        page.click('.glossary-tabs .glossary-tab[data-part="DFF"]')
+        assert page.text_content("#glossary-title") == "DFF"
+        assert page.text_content(".glossary-badge") == "Primitive"
+        assert not page.locator(".glossary-code-panel").is_visible()
+        assert page.evaluate("window.__events")[-1] == ["select", "DFF"]
+
+        # Close via close button -> dispatches close
+        page.click(".glossary-close")
+        assert not page.locator("#glossary-dialog").evaluate("el => el.open")
+        assert page.evaluate("window.__events")[-1] == ["close"]
+
+        # Reopen via sidebar button -> reopens on last inspected part (DFF)
+        page.click("#glossary-open")
+        page.wait_for_selector("#glossary-dialog[open]")
+        assert page.text_content("#glossary-title") == "DFF"
+
+        # Close via Escape -> dispatches close
+        page.keyboard.press("Escape")
+        assert not page.locator("#glossary-dialog").evaluate("el => el.open")
+        assert page.evaluate("window.__events")[-1] == ["close"]
+
+        # Navigate to #/bitregister -> tabs shrink to BEFORE parts only (no BitRegister or Register)
+        page.click('#level-list a[href="#/bitregister"]')
+        page.wait_for_selector('section.level[data-level="bitregister"]:not([hidden])')
+        page.click("#glossary-open")
+        page.wait_for_selector("#glossary-dialog[open]")
+        tabs_first = page.locator(".glossary-tabs .glossary-tab").all_text_contents()
+        assert tabs_first == ["Nand", "DFF", "Not", "And", "Or", "Xor", "Mux", "DMux", "Mux16", "Inc16"]
+        assert "BitRegister" not in tabs_first and "Register" not in tabs_first
+        ctx.close()
     finally:
         server.shutdown()

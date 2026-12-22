@@ -15,20 +15,21 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
     from nand import ChipView, Nand, gates
-    from nand.levels import Editor, Level, Saved
+    from nand.levels import Editor, Level, Saved, glossary_data
 
-    return ChipView, Editor, Level, Nand, Saved, gates, mo
+    return ChipView, Editor, Level, Nand, Saved, gates, glossary_data, mo
 
 
 @app.cell
-def _(Level):
+def _(Level, Nand):
+    BEFORE = [Nand]
     LEVELS = {
         "Not": Level("Not", ["a"], lambda a: 1 - a, best=1),
         "And": Level("And", ["a", "b"], lambda a, b: a & b, best=2),
         "Or": Level("Or", ["a", "b"], lambda a, b: a | b, best=3),
         "Xor": Level("Xor", ["a", "b"], lambda a, b: a ^ b, best=4),
     }
-    return (LEVELS,)
+    return BEFORE, LEVELS
 
 
 @app.cell
@@ -133,6 +134,18 @@ def xor_chip(ChipView, LEVELS, mo, xor_try):
 def _(and_try, not_try, or_try, xor_try):
     progress = [t.status() for t in (not_try, and_try, or_try, xor_try)]
     return (progress,)
+
+
+@app.cell
+def _(BEFORE, and_try, glossary_data, not_try, or_try, saved):
+    glossary_chips, glossary = glossary_data(BEFORE, attempts=(not_try, and_try, or_try), saved=saved)
+    return glossary, glossary_chips
+
+
+@app.cell
+def glossary_chip(ChipView, glossary_chips, mo):
+    mo.ui.anywidget(ChipView(next(iter(glossary_chips.values())), table=True, plain=True, catalog=glossary_chips))
+    return
 
 
 if __name__ == "__main__":

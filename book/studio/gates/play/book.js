@@ -78,7 +78,9 @@ function draw() {
     // every level is open from the start: earlier gates are always there to use
     const tray = section.querySelector(".parts");
     if (!tray.children.length) {
-      tray.innerHTML = [...(book.before || "Nand").split(" "), ...names.slice(0, i)].map((n) => `<b>${n}</b>`).join("");
+      tray.innerHTML = [...(book.before || "Nand").split(" ").filter(Boolean), ...names.slice(0, i)]
+        .map((n) => `<button type="button" class="part-pill" data-part="${n}" title="Inspect ${n} in glossary">${n}</button>`)
+        .join("");
     }
 
     const score = section.querySelector(".score");
@@ -110,6 +112,183 @@ function draw() {
     next.classList.toggle("quiet", !solved(i));
     next.tabIndex = end ? -1 : 0;
     if (!p) swap(verdict, `<i class="spinner"></i><span>Starting Python in your browser. The first visit takes the longest.</span>`);
+  });
+
+  if (dialog?.open) renderGlossary({ dispatch: false });
+}
+
+// ---- interactive parts glossary modal ----
+const dialog = document.querySelector("#glossary-dialog");
+let glossary = {};
+let selectedPart = null;
+
+function availableParts() {
+  return [...(book.before || "Nand").split(" ").filter(Boolean), ...names.slice(0, current())];
+}
+
+function renderGlossary({ dispatch = false } = {}) {
+  if (!dialog) return;
+  const avail = availableParts();
+  let changed = false;
+  if (!selectedPart || !avail.includes(selectedPart)) {
+    selectedPart = avail[avail.length - 1] || null;
+    changed = true;
+  }
+
+  const tabsEl = dialog.querySelector(".glossary-tabs");
+  const key = avail.join(" ");
+  if (tabsEl.dataset.parts !== key) {
+    tabsEl.dataset.parts = key;
+    tabsEl.innerHTML = avail
+      .map((n) => `<button type="button" class="glossary-tab" role="tab" data-part="${n}">${n}</button>`)
+      .join("");
+  }
+  let activeTab = null;
+  for (const btn of tabsEl.querySelectorAll(".glossary-tab")) {
+    const active = btn.dataset.part === selectedPart;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+    if (active) activeTab = btn;
+  }
+  activeTab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+
+  const entry = (selectedPart && glossary[selectedPart]) || {
+    name: selectedPart || "",
+    signature: selectedPart || "",
+    usage: "",
+    summary: "",
+    primitive: false,
+    sequential: false,
+    origin: "reference",
+    source: "",
+    nands: 0,
+    dffs: 0,
+  };
+
+  dialog.querySelector("#glossary-title").textContent = entry.name;
+  const summaryEl = dialog.querySelector(".glossary-summary");
+  summaryEl.textContent = entry.summary || "";
+  summaryEl.hidden = !entry.summary;
+
+  dialog.querySelector(".glossary-sig").textContent = entry.signature || "";
+
+  const badgeEl = dialog.querySelector(".glossary-badge");
+  const origin = entry.primitive ? "primitive" : entry.origin === "yours" ? "yours" : "reference";
+  badgeEl.dataset.origin = origin;
+  badgeEl.textContent = origin === "primitive" ? "Primitive" : origin === "yours" ? "Your solution" : "Reference solution";
+
+  const metaEl = dialog.querySelector(".glossary-meta");
+  const counts = [];
+  if (entry.nands) counts.push(`${entry.nands} Nand`);
+  if (entry.dffs) counts.push(`${entry.dffs} DFF`);
+  metaEl.textContent = counts.join(" · ");
+  metaEl.hidden = !counts.length;
+
+  const usageEl = dialog.querySelector(".glossary-usage");
+  if (entry.usage) {
+    usageEl.hidden = false;
+    usageEl.querySelector("code").textContent = entry.usage;
+  } else {
+    usageEl.hidden = true;
+    usageEl.querySelector("code").textContent = "";
+  }
+
+  const hintEl = dialog.querySelector(".glossary-hint");
+  if (hintEl) {
+    hintEl.textContent = entry.sequential
+      ? "set inputs and press tick · click a blue part to look inside"
+      : "click inputs or table rows · click a blue part to look inside";
+  }
+
+  const codePanel = dialog.querySelector(".glossary-code-panel");
+  if (entry.primitive || !entry.source) {
+    codePanel.hidden = true;
+  } else {
+    codePanel.hidden = false;
+    dialog.querySelector(".glossary-code-title").textContent =
+      origin === "yours" ? "Your solution" : "Reference solution";
+    dialog.querySelector(".glossary-code code").textContent = entry.source;
+  }
+
+  if ((dispatch || changed) && selectedPart) {
+    window.dispatchEvent(new CustomEvent("nand-glossary:select", { detail: { name: selectedPart } }));
+  }
+}
+
+let closedNotified = true;
+function notifyClose() {
+  if (closedNotified) return;
+  closedNotified = true;
+  window.dispatchEvent(new CustomEvent("nand-glossary:close"));
+}
+
+function closeGlossary() {
+  if (dialog?.open) dialog.close();
+  notifyClose();
+}
+
+function openGlossary(partName) {
+  if (!dialog) return;
+  const avail = availableParts();
+  if (!avail.length) return;
+  if (partName && avail.includes(partName)) selectedPart = partName;
+  else if (!selectedPart || !avail.includes(selectedPart)) selectedPart = avail[avail.length - 1];
+  if (!dialog.open) {
+    closedNotified = false;
+    dialog.showModal();
+  }
+  renderGlossary({ dispatch: true });
+}
+
+if (dialog) {
+  try {
+    glossary = JSON.parse(document.querySelector("#glossary-data")?.textContent || "{}") || {};
+  } catch {
+    glossary = {};
+  }
+
+  const glossaryHost = document.querySelector("#glossary-live");
+  const takeGlossary = (value) => {
+    if (!value || typeof value !== "object") return;
+    glossary = value;
+    if (dialog.open) renderGlossary({ dispatch: false });
+  };
+  if (glossaryHost) {
+    glossaryHost.addEventListener("marimo-value-updated", (event) => takeGlossary(event.detail.value));
+    if (glossaryHost.marimoValue !== undefined) takeGlossary(glossaryHost.marimoValue);
+  }
+
+  document.querySelector("#glossary-open")?.addEventListener("click", () => {
+    const avail = availableParts();
+    const target = selectedPart && avail.includes(selectedPart) ? selectedPart : avail[avail.length - 1];
+    openGlossary(target);
+  });
+
+  document.addEventListener("click", (event) => {
+    const partPill = event.target?.closest?.(".part-pill[data-part]");
+    if (!partPill) return;
+    const name = partPill.dataset.part;
+    if (availableParts().includes(name)) openGlossary(name);
+  });
+
+  dialog.querySelector(".glossary-tabs")?.addEventListener("click", (event) => {
+    const tab = event.target?.closest?.("button[data-part]");
+    if (!tab) return;
+    selectedPart = tab.dataset.part;
+    renderGlossary({ dispatch: true });
+  });
+
+  dialog.querySelector(".glossary-close")?.addEventListener("click", closeGlossary);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeGlossary();
+  });
+  dialog.addEventListener("cancel", notifyClose);
+  dialog.addEventListener("close", notifyClose);
+
+  window.addEventListener("nand-glossary:ready", () => {
+    if (dialog.open && selectedPart) {
+      window.dispatchEvent(new CustomEvent("nand-glossary:select", { detail: { name: selectedPart } }));
+    }
   });
 }
 
