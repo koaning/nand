@@ -1,31 +1,37 @@
-"""Build the book as a static website that runs entirely in the reader's browser.
+"""Build the book as one single-page static website that runs in the reader's browser.
 
     uv run python scripts/build_book.py [output dir, default web-book/]
     python -m http.server --directory web-book 8000
 
-Each chapter is a notebook in book/ with a Marimo Studio view; it is exported with the
-Browser runtime (Python runs in the page, through Pyodide). Two things are added on the way:
+Each chapter is authored as its own notebook in book/ with a Marimo Studio view. This script
+merges every ready chapter into one temporary notebook and view, then exports it once with
+the Browser runtime (Pyodide) so Python loads once per tab and stays alive across the
+contents screen, chapters, and levels:
 
 - The nand package. A page in the browser cannot pip-install from this folder, so the
   wheel (and any extra wheel given with --wheel, such as the Rust engine built for
-  Pyodide) is written into a copy of the notebook as text and unpacked when it starts.
-- A contents page listing every chapter, with the reader's progress from their browser.
-
+  Pyodide) is written into the merged notebook once as text and unpacked on start.
+- One root index.html hosting the contents screen (#/), every ready chapter (#/<name>),
+  and every level (#/<name>/<level>), plus tiny static redirect stubs at <name>/index.html
+  for old chapter bookmarks.
 - files.json, a list of every file with its hash, so scripts/launch_course.py can fetch the
   published book and keep a copy up to date.
 
-The course with accounts is this same site plus one script tag per page: see add_accounts()
-below, and scripts/launch_course.py which serves it.
+The course with accounts is this same site plus one script tag on index.html: see
+add_accounts() below, and scripts/launch_course.py which serves it.
 """
 
 import argparse
+import ast
 import base64
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +49,6 @@ CHAPTERS = [
     ("display", "Seeing numbers", "Digits, a register you can inspect, and a screen"),
 ]
 
-MARK = "    import marimo as mo\n"
 UNPACK = '''    import sys
 
     if sys.platform == "emscripten":  # in the browser: unpack the packages that came along
@@ -60,87 +65,112 @@ UNPACK = '''    import sys
         await micropip.install("anywidget")
 '''
 
+MERGED_HEADER = """# /// script
+# dependencies = ["marimo"]
+# requires-python = ">=3.10,<3.15"
+#
+# [tool.marimo-studio]
+# default = "play"
+# ///
+
+import marimo
+
+__generated_with = "0.25.2"
+app = marimo.App(width="medium")
+"""
+
+SAVE_CELLS = """@app.cell
+def save_slot(Saved, mo):
+    store = mo.ui.anywidget(Saved())
+    store
+    return (store,)
+
+
+@app.cell
+def _(mo, store):
+    mo.stop(not store.widget.ready)
+    saved = dict(store.widget.saved)
+    return (saved,)"""
+
 PAGE = """<!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>From Nand to a computer</title>
-<link rel="stylesheet" href="{first}/fonts.css">
-<style>
-  :root {{ --n100: #f5f5f5; --n200: #e5e5e5; --n300: #d4d4d4; --n400: #a3a3a3; --n500: #737373; --n700: #404040; --n900: #171717; --ok: #15803d;
-    --mono: "JetBrains Mono", ui-monospace, monospace; --ease-out: cubic-bezier(.23, 1, .32, 1); }}
-  * {{ box-sizing: border-box; }}
-  html {{ -webkit-font-smoothing: antialiased; }}
-  body {{ margin: 0; color: var(--n700); font: 16px/1.65 "Inter", system-ui, sans-serif; letter-spacing: -0.011em; }}
-  main {{ max-width: 680px; margin: 0 auto; padding: 72px 24px; }}
-  .label {{ margin: 0; font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--n400); }}
-  h1 {{ font-size: 36px; font-weight: 600; letter-spacing: -.035em; line-height: 1.1; color: var(--n900); margin: 8px 0 0; }}
-  .lede {{ margin: 12px 0 40px; font-size: 17px; color: var(--n500); max-width: 52ch; text-wrap: pretty; }}
-  ol {{ list-style: none; margin: 0; padding: 0; box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .04); border-radius: 12px; overflow: hidden; }}
-  li + li {{ box-shadow: inset 0 1px var(--n200); }}
-  li > * {{ display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 4px 12px; padding: 14px 18px; text-decoration: none; color: inherit; }}
-  a {{ transition: background-color .15s ease; }}
-  a:active {{ background: var(--n100); }}
-  @media (hover: hover) {{ a:hover {{ background: #fafafa; }} a:hover .go {{ transform: translateX(2px); color: var(--n900); }} }}
-  .n {{ font: 11px var(--mono); color: var(--n400); }}
-  b {{ font-weight: 500; color: var(--n900); }}
-  small {{ grid-column: 2; font-size: 14px; color: var(--n500); }}
-  .go {{ grid-row: 1 / 3; grid-column: 3; align-self: center; font: 11px var(--mono); color: var(--n400); font-variant-numeric: tabular-nums; transition: transform .2s var(--ease-out), color .15s ease; }}
-  .go.done {{ color: var(--ok); }}
-  .soon b, .soon small {{ color: var(--n300); }}
-  @keyframes enter {{ from {{ opacity: 0; transform: translateY(6px); }} }}
-  main > * {{ animation: enter .45s var(--ease-out) backwards; }}
-  ol {{ animation-delay: .08s; }}
-  @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; transition: none !important; }} }}
-</style>
-<main>
-  <p class="label">A book you play</p>
-  <h1>From Nand to a computer</h1>
-  <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. {kept}</p>
-  <ol>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>From Nand to a computer</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./book.css">
+  </head>
+  <body>
+    <div id="app-shell">
+      <div hidden>{progress_spans}</div>
+      <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
+      <section id="contents-view" class="contents">
+        <p class="label">A book you play</p>
+        <h1>From Nand to a computer</h1>
+        <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. {kept}</p>
+        <ol>
 {rows}
-  </ol>
-</main>
+        </ol>
+      </section>
+      <div id="chapter-view" class="layout" hidden>
+        <nav class="rail" aria-label="Levels">
+          <a class="book" href="#/">From Nand to a computer</a>
+          <p class="label" id="chapter-label"></p>
+          <ol id="level-list"></ol>
+          <div class="tally">
+            <p id="tally-text"></p>
+            <div class="bar"><i id="bar-fill"></i></div>
+          </div>
+        </nav>
+        <main id="chapter-main">
+{chapter_groups}
+        </main>
+      </div>
+    </div>
+    <script type="module" src="./book.js"></script>
+  </body>
+</html>
+"""
+
+REDIRECT = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>From Nand to a computer</title>
+<meta http-equiv="refresh" content="0; url=../#/{name}">
 <script>
-  function show() {{
-    for (const el of document.querySelectorAll("[data-chapter]")) {{
-      try {{
-        const p = JSON.parse(localStorage.getItem("nand-book:" + el.dataset.chapter));
-        if (p) {{ el.textContent = p.done + "/" + p.of; el.classList.toggle("done", p.done === p.of); }}
-      }} catch {{}}
-    }}
-  }}
-  show();
-  window.addEventListener("nand-book:pulled", show); // an account's progress arrived (course/account.js)
+  const level = location.hash.replace(/^#\\/?/, "");
+  location.replace("../#/{name}" + (level ? "/" + level : ""));
 </script>
+<p>Moved to <a href="../#/{name}">the book</a>.</p>
 </html>
 """
 
 KEPT = "Your work is kept in this browser."
 KEPT_ACCOUNT = "Your work is kept in this browser, and in your account once you sign in."
-ACCOUNT = '<script src="{path}account.js" defer></script>\n'
+ACCOUNT = '<script src="account.js" defer></script>\n'
 MANIFEST = "files.json"
 
 
 def add_accounts(site):
-    """Turn a built book into the course: every page also loads course/account.js, which lets
-    a reader sign in and keeps their progress on the server. This is the whole difference
-    between the two, and it only works when PocketBase serves the site (scripts/launch_course.py)."""
+    """Turn a built book into the course: index.html also loads course/account.js, which lets
+    a reader sign in and keeps their progress on the server without reloading the page. This
+    is the whole difference between the two, and it only works when PocketBase serves the
+    site (scripts/launch_course.py)."""
     site = Path(site)
     shutil.copy(ROOT / "course" / "account.js", site / "account.js")
     contents = site / "index.html"
-    for page in [contents, *site.glob("*/index.html")]:
-        text = page.read_text()
-        assert text.count("</body>") <= 1 and "account.js\" defer" not in text, f"{page}: not a freshly built page"
-        tag = ACCOUNT.format(path="" if page == contents else "../")
-        text = text.replace("</body>", tag + "</body>") if "</body>" in text else text.replace("</html>", tag + "</html>")
-        page.write_text(text.replace(KEPT, KEPT_ACCOUNT) if page == contents else text)
+    text = contents.read_text()
+    assert text.count("</body>") <= 1 and 'account.js" defer' not in text, f"{contents}: not a freshly built page"
+    assert KEPT in text, f"{contents}: expected {KEPT!r}"
+    text = text.replace("</body>", ACCOUNT + "</body>") if "</body>" in text else text.replace("</html>", ACCOUNT + "</html>")
+    contents.write_text(text.replace(KEPT, KEPT_ACCOUNT))
 
 
 def row(i, name, title, blurb, ready):
     inner = f'<span class="n">{i}</span><b>{title}</b>'
     if ready:
-        return (f'    <li><a href="{name}/">{inner}<span class="go" data-chapter="{name}">Start →</span>'
+        return (f'    <li><a href="#/{name}">{inner}<span class="go" data-chapter="{name}">Start →</span>'
                 f"<small>{blurb}</small></a></li>")
     return f'    <li class="soon"><div>{inner}<span class="go">soon</span><small>{blurb}</small></div></li>'
 
@@ -168,6 +198,128 @@ def check_shared():
             sys.exit(f"{file} differs between {views[0].parent.name} and {', '.join(differ)}: copy the edited one to every chapter")
 
 
+def _is_app_cell(node):
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return False
+    for dec in node.decorator_list:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == "app" and target.attr == "cell":
+            return True
+    return False
+
+
+def _returned_names(fn):
+    if not fn.body or not isinstance(fn.body[-1], ast.Return) or fn.body[-1].value is None:
+        return []
+    val = fn.body[-1].value
+    if isinstance(val, ast.Name):
+        return [val.id]
+    if isinstance(val, ast.Tuple):
+        return [elt.id for elt in val.elts if isinstance(elt, ast.Name)]
+    return []
+
+
+def _is_setup_cell(fn):
+    return any(isinstance(stmt, ast.Import) and any(alias.name == "marimo" for alias in stmt.names) for stmt in fn.body)
+
+
+class _PrefixChapter(ast.NodeTransformer):
+    """Prefix every reference, parameter, and return of a chapter's marimo globals."""
+
+    def __init__(self, prefix: str, globals_set: set[str]):
+        self.prefix = prefix
+        self.globals_set = globals_set
+
+    def visit_arg(self, node: ast.arg):
+        if node.arg in self.globals_set:
+            node.arg = f"{self.prefix}{node.arg}"
+        return self.generic_visit(node)
+
+    def visit_Name(self, node: ast.Name):
+        if node.id in self.globals_set:
+            node.id = f"{self.prefix}{node.id}"
+        return node
+
+
+def merge_notebooks(book_dir: Path, ready: list[str], wheels: list[str]) -> str:
+    """Combine every ready chapter notebook into one marimo notebook with prefixed chapter globals."""
+    plain_imports: list[tuple[str, str | None]] = []
+    from_imports: dict[tuple[str | None, int], set[tuple[str, str | None]]] = {}
+    setup_returns: set[str] = set()
+    chapter_cells: list[str] = []
+
+    for name in ready:
+        tree = ast.parse((book_dir / f"{name}.py").read_text(), filename=f"{name}.py")
+        cells = [node for node in tree.body if _is_app_cell(node)]
+        remaining = []
+        for fn in cells:
+            if _is_setup_cell(fn):
+                for stmt in fn.body:
+                    if isinstance(stmt, ast.Import):
+                        for alias in stmt.names:
+                            if alias.name == "marimo":
+                                continue
+                            pair = (alias.name, alias.asname)
+                            if pair not in plain_imports:
+                                plain_imports.append(pair)
+                    elif isinstance(stmt, ast.ImportFrom):
+                        bucket = from_imports.setdefault((stmt.module, stmt.level), set())
+                        for alias in stmt.names:
+                            bucket.add((alias.name, alias.asname))
+                setup_returns.update(_returned_names(fn))
+                continue
+            ret = _returned_names(fn)
+            if fn.name == "save_slot" or ret == ["store"] or ret == ["saved"]:
+                continue
+            remaining.append(fn)
+
+        chapter_globals = {sym for fn in remaining for sym in _returned_names(fn)}
+        renamer = _PrefixChapter(f"{name}_", chapter_globals)
+        for fn in remaining:
+            fn = renamer.visit(fn)
+            if fn.name != "_":
+                fn.name = f"{name}_{fn.name}"
+            ast.fix_missing_locations(fn)
+            chapter_cells.append(ast.unparse(fn))
+
+    setup_lines = ["@app.cell", "async def _():", "    import marimo as mo", UNPACK.format(wheels=wheels).rstrip("\n")]
+    for mod, asname in plain_imports:
+        setup_lines.append(f"    import {mod} as {asname}" if asname else f"    import {mod}")
+    for (mod, level), aliases in from_imports.items():
+        dots = "." * level
+        names = ", ".join(f"{n} as {a}" if a else n for n, a in sorted(aliases))
+        setup_lines.append(f"    from {dots}{mod or ''} import {names}")
+    setup_lines.append("")
+    sorted_returns = sorted(setup_returns)
+    setup_lines.append(f"    return ({sorted_returns[0]},)" if len(sorted_returns) == 1 else f"    return {', '.join(sorted_returns)}")
+    setup_cell = "\n".join(setup_lines)
+
+    parts = [MERGED_HEADER.rstrip("\n"), setup_cell, SAVE_CELLS, *chapter_cells, 'if __name__ == "__main__":\n    app.run()\n']
+    return "\n\n\n".join(parts)
+
+
+def extract_chapter_group(name: str, title: str, html: str, ready_set: set[str]) -> str:
+    """Pull a chapter's <section class="level"> blocks and metadata into a .chapter-group wrapper."""
+    body_m = re.search(r"<body([^>]*)>", html)
+    assert body_m, f"{name}: missing <body>"
+    attrs = dict(re.findall(r'data-(\w+)="([^"]*)"', body_m.group(1)))
+    label_m = re.search(r'<nav class="rail"[^>]*>.*?<p class="label">([^<]+)</p>', html, re.S)
+    label = label_m.group(1) if label_m else title
+    sections = re.findall(r'<section class="level"[^>]*>.*?</section>', html, re.S)
+    assert sections, f"{name}: expected at least one <section class=\"level\">"
+    rewritten = [re.sub(r'(<marimo-cell\b[^>]*\bname=")([^"]+)(")', rf'\1{name}_\2\3', section) for section in sections]
+    nxt = attrs.get("next", "")
+    next_attr = f' data-next="{escape(nxt, quote=True)}"' if nxt and nxt in ready_set else ""
+    return (
+        f'<div class="chapter-group chapter-scope waking" data-chapter-view="{escape(name, quote=True)}" '
+        f'data-title="{escape(title, quote=True)}" data-label="{escape(label, quote=True)}" '
+        f'data-before="{escape(attrs.get("before", "Nand"), quote=True)}" '
+        f'data-unit="{escape(attrs.get("unit", "chips"), quote=True)}"{next_attr} hidden>\n'
+        + "\n".join(rewritten)
+        + "\n</div>"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("out", nargs="?", default=ROOT / "web-book", type=Path)
@@ -181,32 +333,54 @@ def main():
         subprocess.run(["uv", "build", "-q", "--wheel", "--package", "nand", "-o", work / "dist"], cwd=ROOT, check=True)
         wheels = [base64.b64encode(w.read_bytes()).decode() for w in [*(work / "dist").glob("nand-*.whl"), *args.wheel]]
 
-        shutil.copytree(ROOT / "book", work / "book", ignore=shutil.ignore_patterns("__marimo__", ".artifacts", ".locks"))
-        if out.exists():
-            shutil.rmtree(out)
-        out.mkdir(parents=True)
+        book_dir = work / "book"
+        shutil.copytree(ROOT / "book", book_dir, ignore=shutil.ignore_patterns("__marimo__", ".artifacts", ".locks"))
         ready = []
-        for name, *_ in CHAPTERS:
-            notebook = work / "book" / f"{name}.py"
+        ready_meta = []
+        for name, title, blurb in CHAPTERS:
+            notebook = book_dir / f"{name}.py"
             if not notebook.exists():
                 continue
             subprocess.run(["uv", "run", "python", ROOT / "scripts" / "fill_view.py", notebook], cwd=ROOT, check=True)
-            source = notebook.read_text()
-            assert MARK in source, f"{name}.py: expected its first cell to start with 'import marimo as mo'"
-            source = source.replace("# requires-python", '# dependencies = ["marimo"]\n# requires-python', 1)
-            source = source.replace("@app.cell\ndef _():\n" + MARK, "@app.cell\nasync def _():\n" + MARK + UNPACK.format(wheels=wheels), 1)
-            assert "book-packages" in source
-            notebook.write_text(source)
-            subprocess.run(
-                ["uv", "run", "marimo-studio", "view", "export", "play", "--target", notebook, "--output", out / name, "--runtime", "wasm"],
-                cwd=ROOT, check=True,
-            )
-            lighten(out / name)
             ready.append(name)
-            print(f"exported {name}")
+            ready_meta.append((name, title, blurb))
+        assert ready, "No ready chapters found in book/"
+        ready_set = set(ready)
 
-    rows = "\n".join(row(i, *chapter, chapter[0] in ready) for i, chapter in enumerate(CHAPTERS, 1))
-    (out / "index.html").write_text(PAGE.format(rows=rows, first=ready[0], kept=KEPT))
+        merged_notebook = book_dir / "book.py"
+        merged_notebook.write_text(merge_notebooks(book_dir, ready, wheels))
+
+        merged_view = book_dir / "studio" / "book" / "play"
+        merged_view.mkdir(parents=True, exist_ok=True)
+        first_view = book_dir / "studio" / ready[0] / "play"
+        for asset in ("view.toml", *SHARED):
+            shutil.copy(first_view / asset, merged_view / asset)
+
+        progress_spans = "".join(f'<span data-progress="{name}" hidden mo-value="{name}_progress"></span>' for name in ready)
+        rows = "\n".join(row(i, *chapter, chapter[0] in ready_set) for i, chapter in enumerate(CHAPTERS, 1))
+        chapter_groups = "\n".join(
+            extract_chapter_group(name, title, (book_dir / "studio" / name / "play" / "index.html").read_text(), ready_set)
+            for name, title, _ in ready_meta
+        )
+        (merged_view / "index.html").write_text(
+            PAGE.format(progress_spans=progress_spans, rows=rows, kept=KEPT, chapter_groups=chapter_groups)
+        )
+
+        if out.exists():
+            shutil.rmtree(out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["uv", "run", "marimo-studio", "view", "export", "play", "--target", merged_notebook, "--output", out, "--runtime", "wasm"],
+            cwd=ROOT, check=True,
+        )
+        lighten(out)
+        print(f"exported unified book ({', '.join(ready)})")
+
+    for name in ready:
+        stub = out / name / "index.html"
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        stub.write_text(REDIRECT.format(name=name))
+
     files = {f.relative_to(out).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(out.rglob("*")) if f.is_file()}
     (out / MANIFEST).write_text(json.dumps(files, indent=0))
     print(f"\nDone. Serve it with:  python -m http.server --directory {out} 8000")

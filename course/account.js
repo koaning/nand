@@ -1,22 +1,28 @@
 // Accounts for the hosted course. Only the course build includes this file
-// (scripts/build_book.py --accounts); the plain static book never loads it.
+// (scripts/build_book.py add_accounts / scripts/launch_course.py); the plain static book
+// never loads it.
 //
 // The book already keeps a reader's work in the browser's storage (see book.js). This file
-// copies that work to the server the page came from (PocketBase) once the reader signs in:
-//   on every page load   fetch the account's rows and write them into the browser's storage
+// copies that work to the server the page came from (PocketBase) once the reader signs in,
+// and syncs changes in place with zero page reloads:
+//   on startup / sign-in fetch the account's rows into localStorage and announce "nand-book:pulled"
+//                        so Contents redraws and Saved reloads Python editors in place
 //   on every attempt     send the chapter's row back (book.js announces it with "nand-book:kept")
+//   on sign-out          clear localStorage and announce "nand-book:pulled" with { reset: true }
 // Without an account nothing here does anything, and the book works as before.
 (() => {
   const KEY = "nand-book"; // the same names book.js uses
-  const AUTH = `${KEY}:auth`; // { token, email }
+  const AUTH = `${KEY}:auth`; // { token, id, email }
   const DIRTY = `${KEY}:unsent`; // chapters changed here that the server has not confirmed yet
-  const chapter = document.body.dataset.chapter; // set on a chapter's page, missing on the contents page
 
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is off */ } };
   let auth = read(AUTH);
   const rows = {}; // chapter -> id of its row on the server
-  let leaving = false; // the page is about to reload: send nothing more
+
+  function clearRows() {
+    for (const key of Object.keys(rows)) delete rows[key];
+  }
 
   async function api(path, body, method = body ? "POST" : "GET") {
     const response = await fetch(`/api/collections/${path}`, {
@@ -37,7 +43,7 @@
   };
 
   async function push(name) {
-    if (!auth || leaving) return;
+    if (!auth) return;
     write(DIRTY, { ...read(DIRTY), [name]: true });
     try {
       if (rows[name]) await api(`progress/records/${rows[name]}`, { data: local(name) }, "PATCH");
@@ -45,10 +51,10 @@
       const unsent = read(DIRTY) || {};
       delete unsent[name];
       write(DIRTY, unsent);
-    } catch { /* offline or the server is down: the chapter stays marked and is sent on the next page load */ }
+    } catch { /* offline or the server is down: the chapter stays marked and is sent on the next sync */ }
   }
 
-  // Bring the account's work into this browser. Returns true when it changed what a chapter page shows.
+  // Bring the account's work into this browser and update Contents + Python in place.
   async function pull() {
     const { items } = await api("progress/records?perPage=200&skipTotal=1");
     const unsent = read(DIRTY) || {};
@@ -64,7 +70,7 @@
       write(`${KEY}:${item.chapter}`, summary);
     }
     write(KEY, all);
-    window.dispatchEvent(new CustomEvent("nand-book:pulled")); // the contents page redraws its numbers
+    window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { changed } }));
     // work done here that the account does not have yet: before signing in, or while offline
     const mine = Object.keys(localStorage).filter((key) => key.startsWith(`${KEY}:`)).map((key) => key.slice(KEY.length + 1));
     for (const name of mine) {
@@ -82,13 +88,11 @@
       const fresh = await api("users/auth-refresh", {}); // also tells us the sign-in is still good
       auth = { token: fresh.token, id: fresh.record.id, email: fresh.record.email };
       write(AUTH, auth);
-      if ((await pull()) && chapter) {
-        leaving = true; // Python read the old work when the page opened: start over with the new
-        location.reload();
-      }
+      await pull();
     } catch (error) {
       if (error.status === 401 || error.status === 403 || error.status === 404) { // signed out elsewhere, or the account is gone
         auth = null;
+        clearRows();
         localStorage.removeItem(AUTH);
       }
     }
@@ -96,19 +100,20 @@
 
   window.addEventListener("nand-book:kept", (event) => synced.then(() => push(event.detail.chapter)));
 
-  // ---- the sign-in corner, on the contents page only ----
-  if (chapter) return;
+  // ---- the sign-in corner, mounted on the contents screen ----
+  const host = document.querySelector(".contents") || document.querySelector("main");
+  if (!host) return;
 
   const style = document.createElement("style");
   style.textContent = `
-    main { position: relative; }
+    .contents, main { position: relative; }
     .acct { position: absolute; top: 24px; right: 24px; display: flex; align-items: center; gap: 12px; font: 500 11px var(--mono); letter-spacing: .04em; color: var(--n400); }
     .acct button, .acct-form button { font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--n700); background: #fff; border: 0; border-radius: 8px; padding: 7px 11px; cursor: pointer;
       box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .04); transition: transform .12s var(--ease-out), background-color .15s ease, box-shadow .15s ease; }
     .acct button:active, .acct-form button:active { transform: scale(.97); }
     .acct button:focus-visible, .acct-form button:focus-visible { outline: 2px solid var(--n900); outline-offset: 2px; }
     @media (hover: hover) { .acct button:hover, .acct-form button:hover { background: #fafafa; } }
-    .acct-form { width: min(360px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 14px; color: var(--n700);
+    .acct-form { margin: auto; width: min(360px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 14px; color: var(--n700);
       box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 2px 4px rgb(0 0 0 / .04), 0 24px 48px -12px rgb(0 0 0 / .18); }
     .acct-form[open] { animation: acct-in .25s var(--ease-out); }
     .acct-form::backdrop { background: rgb(255 255 255 / .7); backdrop-filter: blur(2px); }
@@ -131,7 +136,7 @@
 
   const corner = document.createElement("div");
   corner.className = "acct";
-  document.querySelector("main").prepend(corner);
+  host.prepend(corner);
 
   const dialog = document.createElement("dialog");
   dialog.className = "acct-form";
@@ -173,8 +178,12 @@
       const answer = await api("users/auth-with-password", { identity: email, password });
       auth = { token: answer.token, id: answer.record.id, email: answer.record.email };
       write(AUTH, auth);
+      clearRows();
       await pull();
-      location.reload(); // the contents page reads its numbers when it opens
+      buttons.forEach((button) => { button.disabled = false; });
+      form.password.value = "";
+      dialog.close();
+      drawCorner();
     } catch (error) {
       problem.textContent = explain(error, creating);
       buttons.forEach((button) => { button.disabled = false; });
@@ -192,8 +201,11 @@
       who.textContent = auth.email;
       button.textContent = "Sign out";
       button.addEventListener("click", () => {
+        auth = null;
+        clearRows();
         forget(); // the work is safe in the account; do not leave it for the next person at this browser
-        location.reload();
+        drawCorner();
+        window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { reset: true } }));
       });
       corner.append(who, button);
     } else {

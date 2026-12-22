@@ -4,9 +4,10 @@
     python3 scripts/launch_course.py --build          # the book in this folder instead (needs uv)
     python3 scripts/launch_course.py admin you@example.com a-long-password
 
-The course is the public book plus accounts, and nothing else: the same pages, with one extra
-script on each (course/account.js) so readers can sign in and their progress is stored per
-reader. Nothing but Python 3 is needed to run it. The steps:
+The course is the public book plus accounts, and nothing else: the same single-page app,
+with one extra script on index.html (course/account.js) so readers can sign in and their
+progress is stored per reader without reloading the page. Nothing but Python 3 is needed to
+run it. The steps:
 
 1. Download PocketBase (https://pocketbase.io) into course/bin/, once, checked against a known
    hash. It is a single program that is the web server, the sign-in and the database at once.
@@ -14,7 +15,7 @@ reader. Nothing but Python 3 is needed to run it. The steps:
    are downloaded, so starting again is also how the course catches up with the public book.
    --build uses the notebooks in book/ here, for changes that are not published yet;
    --offline serves what was fetched last time.
-3. Add the accounts script to the pages and start PocketBase. It creates the `progress` table
+3. Add the accounts script to index.html and start PocketBase. It creates the `progress` table
    from course/pb_migrations/ on first start and keeps everything in course/pb_data/. Back up
    that folder; it is the whole course.
 
@@ -95,8 +96,8 @@ def fetch(book):
 
     def stale(path):
         target = SITE / path
-        # pages get the accounts script added below, so they always start from a fresh copy
-        return path.endswith("index.html") or not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != files[path]
+        # index.html gets the accounts script added below, so it always starts from a fresh copy
+        return path == "index.html" or not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != files[path]
 
     def download(path):
         data = get(book + path)
