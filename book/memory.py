@@ -123,11 +123,11 @@ def _(DFF, Level, Nand, gates):
                 {"x": 111, "load": 1, "address": 11},
                 {"x": 999, "load": 1, "address": 63},
                 {"x": 0, "load": 0, "address": 3},
-                {"address": 19},
+                {"address": 1},
                 {"x": 555, "load": 0, "address": 11},
                 {"address": 63},
             ],
-            notes=["write @3", "write @11", "write @63", "read @3", "untouched @19", "ignore write", "still @63"],
+            notes=["write @3", "write @11", "write @63", "read @3", "untouched @1", "ignore write", "still @63"],
         ),
         "PC": Level(
             "PC", ["x", "load", "inc", "reset"], pc_trace,

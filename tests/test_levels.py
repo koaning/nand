@@ -251,3 +251,25 @@ def test_sequential_grading_and_errors():
     )
     assert bad_inc.chip and not bad_inc.solved
     assert 0 < bad_inc.right < len(bad_inc.rows)
+
+    # RAM64 ignoring inner slot (address[:3]) or outer bank (address[3:]) must fail
+    ram64_parts = parts | {"DMux8Way": gates.DMux8Way, "Mux8Way16": gates.Mux8Way16, "RAM8": gates.RAM8}
+    bad_slot = levels["RAM64"].attempt(
+        "from parts import *\n"
+        "def RAM64(x: Bus[16], load, address: Bus[6]) -> Bus[16]:\n"
+        "    loads = DMux8Way(load, address[3:])\n"
+        "    rams = [RAM8(x, one_load, 0) for one_load in loads]\n"
+        "    return Mux8Way16(*rams, address[3:])\n",
+        ram64_parts,
+    )
+    assert bad_slot.chip and not bad_slot.solved
+    assert 0 < bad_slot.right < len(bad_slot.rows)
+
+    bad_bank = levels["RAM64"].attempt(
+        "from parts import *\n"
+        "def RAM64(x: Bus[16], load, address: Bus[6]) -> Bus[16]:\n"
+        "    return RAM8(x, load, address[:3])\n",
+        ram64_parts,
+    )
+    assert bad_bank.chip and not bad_bank.solved
+    assert 0 < bad_bank.right < len(bad_bank.rows)
