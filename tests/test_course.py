@@ -1,13 +1,13 @@
-"""The course: the published book plus accounts (scripts/launch_course.py, course/).
+"""The course: the single-page published book plus accounts (scripts/launch_course.py, course/).
 
 Three layers, from quick to slow:
-- the launcher's own steps (fetching the book, adding the script), against a book served
-  from a temporary folder;
+- the launcher's own steps (fetching the book, adding the script) and unified book export,
+  against a temporary folder;
 - the database rules, against a real PocketBase (downloaded once into course/bin/; these are
   skipped when it cannot be downloaded);
-- course/account.js in a real browser (skipped when playwright's chromium is not installed).
-  The pages are stand-ins that do what book.js does when a level is attempted, so no Python
-  has to start in the browser.
+- course/account.js, book.js, and Saved._esm in a real browser (skipped when playwright's
+  chromium is not installed). The stand-in pages do what book.js does when a level is
+  attempted, so no Python has to start in the browser.
 """
 
 import functools
@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_book  # noqa: E402
 import launch_course  # noqa: E402
+from nand.levels import Saved  # noqa: E402
 
 PASSWORD = "correct-horse-9"
 
@@ -58,17 +59,82 @@ def write_book(folder, files):
     (folder / build_book.MANIFEST).write_text(json.dumps(listed))
 
 
-CONTENTS = build_book.PAGE.format(rows=build_book.row(1, "gates", "Gates", "Four gates", True), first="gates", kept=build_book.KEPT)
-# What book.js does after an attempt: keep the work in the browser, then say so.
-CHAPTER = """<!doctype html><html><body data-chapter="gates"><script>
-  window.attempt = (sources, done) => {
-    localStorage.setItem("nand-book", JSON.stringify({ ...JSON.parse(localStorage.getItem("nand-book") || "{}"), ...sources }));
-    localStorage.setItem("nand-book:gates", JSON.stringify({ done, of: 4, levels: ["Not", "And", "Or", "Xor"] }));
-    window.dispatchEvent(new CustomEvent("nand-book:kept", { detail: { chapter: "gates" } }));
-  };
-</script>
-</body></html>"""
-BOOK = {"index.html": CONTENTS, "gates/index.html": CHAPTER, "gates/book.js": "// one\n", "gates/fonts.css": "/* fonts */\n"}
+# Stand-in single-page book: Contents + chapter view on one index.html with hash routing,
+# plus a static redirect stub at gates/index.html.
+SINGLE_PAGE = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>From Nand to a computer</title>
+  <link rel="stylesheet" href="./fonts.css">
+  <link rel="stylesheet" href="./book.css">
+</head>
+<body>
+  <div id="app-shell">
+    <section id="contents-view" class="contents">
+      <p class="label">A book you play</p>
+      <h1>From Nand to a computer</h1>
+      <p class="lede">You start with one tiny part. {build_book.KEPT}</p>
+      <ol>
+{build_book.row(1, "gates", "Gates", "Four gates", True)}
+      </ol>
+    </section>
+    <div id="chapter-view" class="layout" hidden>
+      <nav class="rail">
+        <a class="book" href="#/">From Nand to a computer</a>
+      </nav>
+      <main id="chapter-main">
+        <div class="chapter-group" data-chapter-view="gates" hidden></div>
+      </main>
+    </div>
+  </div>
+  <script>
+    const contents = document.querySelector("#contents-view");
+    const chapter = document.querySelector("#chapter-view");
+    const gatesGroup = document.querySelector('[data-chapter-view="gates"]');
+    function drawContents() {{
+      for (const el of document.querySelectorAll("[data-chapter]")) {{
+        let p = null;
+        try {{ p = JSON.parse(localStorage.getItem("nand-book:" + el.dataset.chapter)); }} catch {{}}
+        if (p) {{ el.textContent = p.done + "/" + p.of; el.classList.toggle("done", p.done === p.of); }}
+        else {{ el.textContent = "Start →"; el.classList.remove("done"); }}
+      }}
+    }}
+    function route() {{
+      const raw = location.hash.replace(/^#\\/?/, "");
+      const inGates = raw === "gates" || raw.startsWith("gates/");
+      contents.hidden = inGates;
+      chapter.hidden = !inGates;
+      gatesGroup.hidden = !inGates;
+      if (!inGates) drawContents();
+    }}
+    window.pulledEvents = [];
+    window.addEventListener("nand-book:pulled", (e) => {{
+      window.pulledEvents.push(e.detail || null);
+      drawContents();
+    }});
+    window.addEventListener("nand-book:kept", drawContents);
+    window.addEventListener("hashchange", route);
+    window.attempt = (sources, done) => {{
+      localStorage.setItem("nand-book", JSON.stringify({{ ...JSON.parse(localStorage.getItem("nand-book") || "{{}}"), ...sources }}));
+      localStorage.setItem("nand-book:gates", JSON.stringify({{ done, of: 4, levels: ["Not", "And", "Or", "Xor"] }}));
+      window.dispatchEvent(new CustomEvent("nand-book:kept", {{ detail: {{ chapter: "gates" }} }}));
+    }};
+    route();
+    drawContents();
+  </script>
+</body>
+</html>"""
+
+GATES_REDIRECT = build_book.REDIRECT.format(name="gates")
+MUX_REDIRECT = build_book.REDIRECT.format(name="mux")
+BOOK = {
+    "index.html": SINGLE_PAGE,
+    "gates/index.html": GATES_REDIRECT,
+    "book.js": "// one\n",
+    "book.css": "/* css */\n",
+    "fonts.css": "/* fonts */\n",
+}
 
 
 @pytest.fixture
@@ -97,16 +163,17 @@ def site(tmp_path, monkeypatch):
 def test_fetch_copies_the_published_book(published, site):
     _, address = published
     launch_course.fetch(address)
-    assert (site / "gates" / "book.js").read_text() == "// one\n"
-    assert (site / "index.html").read_text() == CONTENTS
+    assert (site / "book.js").read_text() == "// one\n"
+    assert (site / "index.html").read_text() == SINGLE_PAGE
+    assert (site / "gates" / "index.html").read_text() == GATES_REDIRECT
 
 
 def test_fetching_again_downloads_only_what_changed(published, site, monkeypatch):
     folder, address = published
     launch_course.fetch(address)
     build_book.add_accounts(site)
-    changed = {**BOOK, "gates/book.js": "// two\n", "mux/index.html": CHAPTER}
-    del changed["gates/fonts.css"]
+    changed = {**BOOK, "book.js": "// two\n", "mux/index.html": MUX_REDIRECT}
+    del changed["fonts.css"]
     write_book(folder, changed)
 
     asked = []
@@ -114,12 +181,13 @@ def test_fetching_again_downloads_only_what_changed(published, site, monkeypatch
     monkeypatch.setattr(launch_course, "get", lambda url: asked.append(url.removeprefix(address)) or get(url))
     launch_course.fetch(address)
 
-    # the changed file, the new page, and the pages that had the accounts script added to them
-    assert sorted(asked) == ["files.json", "gates/book.js", "gates/index.html", "index.html", "mux/index.html"]
-    assert (site / "gates" / "book.js").read_text() == "// two\n"
-    assert not (site / "gates" / "fonts.css").exists()  # the book dropped it
+    # the changed file, the new redirect stub, and root index.html (which gets account.js added);
+    # unchanged redirect stub gates/index.html is NOT re-downloaded
+    assert sorted(asked) == ["book.js", "files.json", "index.html", "mux/index.html"]
+    assert (site / "book.js").read_text() == "// two\n"
+    assert not (site / "fonts.css").exists()  # the book dropped it
     assert not (site / "account.js").exists()  # not the book's; add_accounts puts it back
-    build_book.add_accounts(site)  # and the pages are fresh, so it can
+    build_book.add_accounts(site)  # and root index.html is fresh, so it can
 
 
 @pytest.mark.parametrize("name", ["../outside.txt", "/etc/outside.txt", "gates/../../outside.txt", "gates\\..\\outside.txt"])
@@ -133,10 +201,10 @@ def test_fetch_refuses_file_names_that_leave_the_site(published, site, name):
 
 def test_fetch_refuses_a_file_that_differs_from_the_list(published, site):
     folder, address = published
-    (folder / "gates" / "book.js").write_text("// tampered\n")
+    (folder / "book.js").write_text("// tampered\n")
     with pytest.raises(RuntimeError, match="changed while downloading"):
         launch_course.fetch(address)
-    assert not (site / "gates" / "book.js").exists()
+    assert not (site / "book.js").exists()
 
 
 def test_fetch_says_what_to_do_when_the_book_is_unreachable(site):
@@ -149,9 +217,10 @@ def test_add_accounts_is_the_whole_difference(published, site):
     launch_course.fetch(address)
     build_book.add_accounts(site)
     assert (site / "account.js").read_bytes() == (ROOT / "course" / "account.js").read_bytes()
-    assert (site / "index.html").read_text() == CONTENTS.replace(build_book.KEPT, build_book.KEPT_ACCOUNT).replace(
-        "</html>", '<script src="account.js" defer></script>\n</html>')
-    assert (site / "gates" / "index.html").read_text() == CHAPTER.replace("</body>", '<script src="../account.js" defer></script>\n</body>')
+    assert (site / "index.html").read_text() == SINGLE_PAGE.replace(build_book.KEPT, build_book.KEPT_ACCOUNT).replace(
+        "</body>", '<script src="account.js" defer></script>\n</body>')
+    # redirect stubs are left untouched
+    assert (site / "gates" / "index.html").read_text() == GATES_REDIRECT
     with pytest.raises(AssertionError, match="not a freshly built page"):
         build_book.add_accounts(site)  # twice would load the script twice
 
@@ -175,18 +244,54 @@ def test_every_chapter_has_the_book_js_that_announces_an_attempt():
         assert 'new CustomEvent("nand-book:kept"' in text and "levels: progress.map" in text, copy
 
 
-def test_chapter_links_use_directory_urls():
+def test_chapter_links_and_local_authoring_views():
     row = build_book.row(1, "gates", "Gates", "Four gates", True)
-    assert 'href="gates/"' in row and "gates/index.html" not in row
+    assert 'href="#/gates"' in row and "gates/index.html" not in row
     build_book.check_shared()
     chapters = [name for name, *_ in build_book.CHAPTERS if (ROOT / "book" / f"{name}.py").exists()]
     assert chapters
     for name in chapters:
         view = ROOT / "book" / "studio" / name / "play"
         js = (view / "book.js").read_text()
-        assert "`../${book.next}/`" in js and "`../${book.next}/index.html`" not in js
+        assert "`#/${ch.next}`" in js and "`../${ch.next}/`" in js
         html = (view / "index.html").read_text()
         assert '<a class="book" href="../">' in html and 'href="../index.html"' not in html
+
+
+def test_build_book_produces_single_page_studio_export(tmp_path):
+    out = tmp_path / "web-book"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "build_book.py"), str(out)], cwd=ROOT, check=True)
+
+    assert (out / "index.html").is_file()
+    assert (out / "_marimo-studio").is_dir()
+    assert (out / build_book.MANIFEST).is_file()
+    manifest = json.loads((out / build_book.MANIFEST).read_text())
+    assert "index.html" in manifest
+
+    ready = [name for name, *_ in build_book.CHAPTERS if (ROOT / "book" / f"{name}.py").exists()]
+    root_html = (out / "index.html").read_text()
+    assert 'id="contents-view"' in root_html
+    assert 'id="chapter-view"' in root_html
+    assert build_book.KEPT in root_html
+
+    for name in ready:
+        assert f'data-progress="{name}"' in root_html
+        assert f'mo-value="{name}_progress"' in root_html
+        assert f'data-chapter-view="{name}"' in root_html
+        stub = out / name / "index.html"
+        assert stub.is_file()
+        assert f"../#/{name}" in stub.read_text()
+        assert not (out / name / "_marimo-studio").exists()
+
+    # add_accounts patches only root index.html and leaves redirect stubs alone
+    before_stubs = {name: (out / name / "index.html").read_text() for name in ready}
+    build_book.add_accounts(out)
+    assert (out / "account.js").is_file()
+    patched = (out / "index.html").read_text()
+    assert '<script src="account.js" defer></script>' in patched
+    assert build_book.KEPT_ACCOUNT in patched
+    for name in ready:
+        assert (out / name / "index.html").read_text() == before_stubs[name]
 
 
 # ---- a real PocketBase ----
@@ -287,7 +392,7 @@ def test_readers_cannot_list_each_other(course):
     assert call(course, "users/records")[1]["items"] == []
 
 
-# ---- account.js in a browser ----
+# ---- account.js, book.js, and Saved._esm in a browser ----
 
 @pytest.fixture(scope="module")
 def browser():
@@ -302,9 +407,10 @@ def browser():
 
 
 def visitor(browser, base):
-    """A fresh browser, with nothing stored, on the contents page."""
+    """A fresh browser, with nothing stored, on the single-page contents screen."""
     page = browser.new_context().new_page()
     page.goto(base)
+    page.evaluate("window.__boot = 'single-page'")
     return page
 
 
@@ -327,15 +433,18 @@ def stored(page, key):
     return json.loads(page.evaluate("key => localStorage.getItem(key)", key) or "null")
 
 
-def test_progress_follows_a_reader_to_another_browser(browser, course):
+def test_progress_follows_a_reader_to_another_browser_without_reloading(browser, course):
     email = new_email()
     first = visitor(browser, course)
     enter(first, email, create=True)
     first.wait_for_selector(".acct span")
     assert first.text_content(".acct span") == email
     assert "in your account" in first.text_content(".lede")
+    assert first.evaluate("window.__boot") == "single-page"
 
-    first.goto(f"{course}/gates/index.html")
+    first.click('a[href="#/gates"]')
+    first.wait_for_selector('#chapter-view:not([hidden])')
+    assert first.evaluate("window.__boot") == "single-page"
     with first.expect_response(lambda r: "progress/records" in r.url and r.request.method == "POST"):
         first.evaluate("src => attempt({ Not: src }, 1)", NOT)
 
@@ -343,46 +452,65 @@ def test_progress_follows_a_reader_to_another_browser(browser, course):
     assert second.text_content("[data-chapter=gates]") == "Start →"
     enter(second, email)
     second.wait_for_selector(".acct span")
+    assert second.evaluate("window.__boot") == "single-page"
     assert second.text_content("[data-chapter=gates]") == "1/4"
     assert stored(second, "nand-book") == {"Not": NOT}
+    assert second.evaluate("window.pulledEvents.at(-1)") == {"changed": True}
 
-    # later work in the first browser reaches the second on its next page load, chapter pages included
+    # later work in the first browser reaches the second on a fresh tab load without a second reload
     with first.expect_response(lambda r: "progress/records/" in r.url and r.request.method == "PATCH"):
         first.evaluate("attempt({ And: 'def And(a, b): ...' }, 2)")
-    second.goto(f"{course}/gates/index.html")
-    second.wait_for_function("JSON.parse(localStorage.getItem('nand-book') || '{}').And")
-    assert stored(second, "nand-book:gates")["done"] == 2
-    second.goto(course)
-    second.wait_for_function("document.querySelector('[data-chapter=gates]').textContent === '2/4'")
+    reopened = second.context.new_page()
+    reopened_loads = []
+    reopened.on("load", lambda: reopened_loads.append(reopened.url))
+    reopened.goto(f"{course}/#/gates")
+    reopened.evaluate("window.__boot = 'reopened'")
+    reopened.wait_for_function("JSON.parse(localStorage.getItem('nand-book') || '{}').And")
+    assert len(reopened_loads) == 1
+    assert reopened.evaluate("window.__boot") == "reopened"
+    assert stored(reopened, "nand-book:gates")["done"] == 2
+    reopened.click('.rail .book')
+    reopened.wait_for_function("document.querySelector('[data-chapter=gates]').textContent === '2/4'")
+    assert reopened.evaluate("window.__boot") == "reopened"
 
 
 def test_work_done_before_signing_in_goes_to_the_new_account(browser, course):
     email = new_email()
     page = visitor(browser, course)
-    page.goto(f"{course}/gates/index.html")
+    page.click('a[href="#/gates"]')
+    page.wait_for_selector('#chapter-view:not([hidden])')
     page.evaluate("src => attempt({ Not: src }, 1)", NOT)  # nobody is signed in: it only stays in the browser
-    page.goto(course)
+    page.click('.rail .book')
+    page.wait_for_selector('#contents-view:not([hidden])')
     enter(page, email, create=True)
     page.wait_for_selector(".acct span")
+    assert page.evaluate("window.__boot") == "single-page"
 
     other = visitor(browser, course)
     enter(other, email)
     other.wait_for_selector(".acct span")
     assert other.text_content("[data-chapter=gates]") == "1/4"
+    assert other.evaluate("window.__boot") == "single-page"
 
 
-def test_signing_out_leaves_nothing_in_the_browser(browser, course):
+def test_signing_out_leaves_nothing_in_the_browser_without_reloading(browser, course):
     page = visitor(browser, course)
     enter(page, new_email(), create=True)
     page.wait_for_selector(".acct span")
-    page.goto(f"{course}/gates/index.html")
+    page.click('a[href="#/gates"]')
+    page.wait_for_selector('#chapter-view:not([hidden])')
     with page.expect_response(lambda r: "progress/records" in r.url):
         page.evaluate("src => attempt({ Not: src }, 1)", NOT)
-    page.goto(course)
+    page.click('.rail .book')
+    page.wait_for_selector('#contents-view:not([hidden])')
+    assert page.text_content("[data-chapter=gates]") == "1/4"
+
     page.click(".acct button")
     page.wait_for_selector(".acct button:has-text('Sign in')")
+    assert page.evaluate("window.__boot") == "single-page"
     assert page.evaluate("Object.keys(localStorage)") == []
     assert page.text_content("[data-chapter=gates]") == "Start →"
+    assert page.evaluate("window.pulledEvents.at(-1)") == {"reset": True}
 
 
 def test_sign_in_mistakes_are_explained(browser, course):
@@ -395,6 +523,7 @@ def test_sign_in_mistakes_are_explained(browser, course):
 
     enter(page, email, create=True)
     page.wait_for_selector(".acct span")
+    assert page.evaluate("window.__boot") == "single-page"
 
     again = visitor(browser, course)
     enter(again, email, "a-different-password", create=True)
@@ -414,7 +543,8 @@ def test_work_done_while_offline_is_sent_later_and_not_overwritten(browser, cour
     page = visitor(browser, course)
     enter(page, new_email(), create=True)
     page.wait_for_selector(".acct span")
-    page.goto(f"{course}/gates/index.html")
+    page.click('a[href="#/gates"]')
+    page.wait_for_selector('#chapter-view:not([hidden])')
     with page.expect_response(lambda r: "progress/records" in r.url and r.request.method == "POST"):
         page.evaluate("attempt({ Not: 'first try' }, 0)")
 
@@ -432,31 +562,77 @@ def test_work_done_while_offline_is_sent_later_and_not_overwritten(browser, cour
     assert call(course, "progress/records", token=token)[1]["items"][0]["data"]["sources"] == {"Not": NOT}
 
 
-def test_chapter_directory_url_works_with_pocketbase(browser, course):
+def test_old_chapter_url_redirects_into_single_page_book(browser, course):
     with urllib.request.urlopen(f"{course}/gates/") as response:
         assert response.status == 200
         body = response.read().decode()
-        assert 'data-chapter="gates"' in body
-        assert '<script src="../account.js" defer></script>' in body
+        assert "../#/gates" in body
+        assert "account.js" not in body
 
-    page = visitor(browser, course)
-    enter(page, new_email(), create=True)
-    page.wait_for_selector(".acct span")
-    page.click('a[href="gates/"]')
-    page.wait_for_url(f"{course}/gates/")
-    assert page.evaluate("document.body.dataset.chapter") == "gates"
-    with page.expect_response(lambda r: "progress/records" in r.url and r.request.method == "POST"):
-        page.evaluate("src => attempt({ Not: src }, 1)", NOT)
+    page = browser.new_context().new_page()
+    page.goto(f"{course}/gates/index.html#/xor")
+    page.wait_for_function("location.hash === '#/gates/xor'")
+    assert page.url == f"{course}/#/gates/xor"
+    page.wait_for_selector('#chapter-view:not([hidden])')
+
+
+def test_saved_widget_reloads_in_place_on_pulled_event(browser, course):
+    widget = Saved()
+    assert widget.rev == 0 and widget.ready is False and widget.saved == {}
+
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.goto(course)
+    result = page.evaluate("""async (esm) => {
+      const url = URL.createObjectURL(new Blob([esm], { type: "text/javascript" }));
+      const mod = (await import(url)).default;
+      URL.revokeObjectURL(url);
+      const state = { key: "nand-book", saved: {}, ready: false, rev: 0 };
+      const saves = [];
+      const model = {
+        get: (k) => state[k],
+        set: (k, v) => { state[k] = v; },
+        save_changes: () => saves.push({ saved: { ...state.saved }, ready: state.ready, rev: state.rev }),
+      };
+      const cleanup = mod.render({ model });
+
+      // unchanged pull should not trigger a reload
+      window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { changed: false } }));
+
+      // changed pull should update saved and bump rev
+      localStorage.setItem("nand-book", JSON.stringify({ Not: "def Not(a): return Nand(a, a)" }));
+      window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { changed: true } }));
+
+      // reset pull after clearing localStorage should send {} and bump rev again
+      localStorage.clear();
+      window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { reset: true } }));
+
+      // cleanup unsubscribes
+      cleanup();
+      window.dispatchEvent(new CustomEvent("nand-book:pulled", { detail: { reset: true } }));
+      return saves;
+    }""", Saved._esm)
+    ctx.close()
+
+    assert result == [
+        {"saved": {}, "ready": True, "rev": 0},
+        {"saved": {"Not": "def Not(a): return Nand(a, a)"}, "ready": True, "rev": 1},
+        {"saved": {}, "ready": True, "rev": 2},
+    ]
 
 
 def _chapter_page_with_base_href():
     levels = "\n".join(
         f"""
         <section class="level" data-level="{lid}" data-name="{name}" hidden>
-          <span class="parts"></span>
-          <span class="score"></span>
-          <div class="scope"><span class="muted"></span></div>
-          <p class="error" hidden></p>
+          <div class="work">
+            <div class="panel"><div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
+              <pre class="code-wait">def {name}(): return ...</pre>
+              <p class="error" hidden></p>
+            </div>
+            <div class="panel goal"><span class="score"></span></div>
+          </div>
+          <div class="panel scope"><span class="muted"></span></div>
           <div class="verdict"></div>
           <a class="next" href="#">Next level</a>
         </section>"""
@@ -475,8 +651,10 @@ def _chapter_page_with_base_href():
       <p id="tally-text"></p>
       <i id="bar-fill"></i>
     </nav>
-    <span id="progress-data" hidden></span>
-    {levels}
+    <main id="app-shell">
+      <span id="progress-data" hidden></span>
+      {levels}
+    </main>
     <script type="module" src="./book.js"></script>
   </body>
 </html>"""
@@ -485,7 +663,6 @@ def _chapter_page_with_base_href():
 def test_in_chapter_level_links_do_not_reload_with_base_href(browser, tmp_path):
     folder = tmp_path / "book"
     folder.mkdir()
-    (folder / "index.html").write_text(CONTENTS)
     (folder / "gates").mkdir()
     (folder / "gates" / "index.html").write_text(_chapter_page_with_base_href())
     (folder / "gates" / "book.js").write_bytes((ROOT / "book" / "studio" / "gates" / "play" / "book.js").read_bytes())
@@ -503,13 +680,11 @@ def test_in_chapter_level_links_do_not_reload_with_base_href(browser, tmp_path):
         )
 
     try:
-        # 1. Navigate from the contents page by clicking the gates link
+        # 1. Direct visit to /gates/ keeps single-chapter mode working without reloading
         ctx1 = browser.new_context()
         page = ctx1.new_page()
-        page.goto(base)
-        page.click('a[href="gates/"]')
+        page.goto(f"{base}gates/")
         page.wait_for_selector('section.level[data-level="not"]:not([hidden])')
-        assert page.url.endswith("/gates/")
         loads = []
         page.on("load", lambda: loads.append(page.url))
         page.evaluate("window.__boot = 'alive'")
