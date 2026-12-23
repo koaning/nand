@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import itertools
+import textwrap
 from dataclasses import dataclass, field
 
 Bit = int  # type hint marker for a 1-bit pin
@@ -303,7 +304,7 @@ class Chip:
     make a simulation with `.sim()` and move it forward with `.step(...)`.
     """
 
-    def __init__(self, name, inputs, outputs, parts=(), kind=None, in_wires=None, out_wires=None, widths=None):
+    def __init__(self, name, inputs, outputs, parts=(), kind=None, in_wires=None, out_wires=None, widths=None, source: str = ""):
         self.name = name
         self.inputs: list[str] = list(inputs)
         self.outputs: list[str] = list(outputs)
@@ -312,6 +313,7 @@ class Chip:
         self.in_wires: dict[str, Wire | Bus] = in_wires or {}
         self.out_wires: dict[str, Wire | Bus] = out_wires or {}
         self.widths: dict[str, int] = {n: 1 for n in self.inputs + self.outputs} | (widths or {})
+        self.source: str = source
         self._program = None
         self._counts = None
 
@@ -519,7 +521,19 @@ def chip(fn) -> Chip:
             f"{fn.__name__}: a wire made with Wire() is used but nothing drives it. "
             "Connect it with .drive(...) before the end of the chip."
         )
-    made_chip = Chip(fn.__name__, inputs, outputs, graph.parts, in_wires=in_wires, out_wires=out_wires, widths=widths)
+    try:
+        raw_source = textwrap.dedent(inspect.getsource(fn)).lstrip("\n")
+    except (OSError, TypeError):
+        raw_source = ""
+    source_lines = raw_source.splitlines()
+    while source_lines and source_lines[0].lstrip().startswith("@chip"):
+        source_lines.pop(0)
+    source = "\n".join(source_lines).strip()
+
+    made_chip = Chip(
+        fn.__name__, inputs, outputs, graph.parts,
+        in_wires=in_wires, out_wires=out_wires, widths=widths, source=source,
+    )
     if made:
         made_chip.program  # flattening finds any loop that doesn't pass through a DFF
     return made_chip

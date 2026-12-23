@@ -17,9 +17,10 @@
           <p id="tally-text"></p>
           <div class="bar"><i id="bar-fill"></i></div>
         </div>
+        <button type="button" class="glossary-btn" id="glossary-open">Parts glossary</button>
       </nav>
       <main id="app-shell">
-        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span><span id="glossary-live" hidden mo-value="glossary"></span></div>
         <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
       <section class="level" data-level="bitregister" data-name="BitRegister" hidden>
         <header class="level-head">
@@ -707,8 +708,38 @@ def PC(
           <a class="next" data-next="pc" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         </footer>
       </section>
+      <dialog class="glossary" id="glossary-dialog" aria-labelledby="glossary-title">
+        <div class="glossary-head">
+          <div class="glossary-heading">
+            <p class="label">Parts glossary</p>
+            <h2 id="glossary-title"></h2>
+          </div>
+          <button type="button" class="glossary-close" aria-label="Close glossary">&times;</button>
+        </div>
+        <div class="glossary-tabs" role="tablist" aria-label="Available parts"></div>
+        <div class="glossary-body">
+          <div class="glossary-info">
+            <p class="glossary-summary"></p>
+            <div class="glossary-sig-row">
+              <code class="glossary-sig"></code>
+              <span class="glossary-badge"></span>
+              <span class="glossary-meta"></span>
+            </div>
+            <p class="glossary-usage" hidden><code></code></p>
+          </div>
+          <div class="panel glossary-widget-panel">
+            <div class="panel-title"><span>Try it</span><span class="muted glossary-hint"></span></div>
+            <marimo-cell name="glossary_chip" data-skeleton="none"><div class="first"><p class="glossary-wait">Starting Python…</p></div></marimo-cell>
+          </div>
+          <div class="panel glossary-code-panel">
+            <div class="panel-title"><span class="glossary-code-title">Reference solution</span></div>
+            <pre class="glossary-code"><code></code></pre>
+          </div>
+        </div>
+      </dialog>
       </main>
     </div>
+    <script id="glossary-data" type="application/json">{"Nand": {"name": "Nand", "signature": "Nand(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "0 only when both inputs are 1; 1 in every other case.", "primitive": true, "sequential": false, "origin": "primitive", "source": "", "nands": 1, "dffs": 0}, "DFF": {"name": "DFF", "signature": "DFF(x: Bit) -> Bit", "usage": "", "summary": "Data flip-flop: outputs whatever x was at the last clock tick.", "primitive": true, "sequential": true, "origin": "primitive", "source": "", "nands": 0, "dffs": 1}, "Not": {"name": "Not", "signature": "Not(a: Bit) -> Bit", "usage": "", "summary": "One wire in, the opposite out.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not(a: Bit) -> Bit:\n    return Nand(a, a)", "nands": 1, "dffs": 0}, "And": {"name": "And", "signature": "And(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 only when both inputs are 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And(a: Bit, b: Bit) -> Bit:\n    return Not(Nand(a, b))", "nands": 2, "dffs": 0}, "Or": {"name": "Or", "signature": "Or(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when at least one input is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Or(a: Bit, b: Bit) -> Bit:\n    return Nand(Not(a), Not(b))", "nands": 3, "dffs": 0}, "Xor": {"name": "Xor", "signature": "Xor(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when the two inputs differ.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Xor(a: Bit, b: Bit) -> Bit:\n    return And(Or(a, b), Nand(a, b))", "nands": 6, "dffs": 0}, "Mux": {"name": "Mux", "signature": "Mux(a: Bit, b: Bit, sel: Bit) -> Bit", "usage": "", "summary": "Pick a when sel is 0, or b when sel is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux(a: Bit, b: Bit, sel: Bit) -> Bit:\n    return Or(And(a, Not(sel)), And(b, sel))", "nands": 8, "dffs": 0}, "DMux": {"name": "DMux", "signature": "DMux(x: Bit, sel: Bit) -> {\"a\": Bit, \"b\": Bit}", "usage": "out = DMux(x, sel)  # out.a, out.b", "summary": "Route x to a when sel is 0, or to b when sel is 1; the other is 0.", "primitive": false, "sequential": false, "origin": "reference", "source": "def DMux(x: Bit, sel: Bit) -> {\"a\": Bit, \"b\": Bit}:\n    return {\"a\": And(x, Not(sel)), \"b\": And(x, sel)}", "nands": 5, "dffs": 0}, "Mux16": {"name": "Mux16", "signature": "Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]", "usage": "", "summary": "Pick between two 16-bit buses with sel.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]:\n    return [Mux(x, y, sel) for x, y in zip(a, b)]", "nands": 128, "dffs": 0}, "Inc16": {"name": "Inc16", "signature": "Inc16(a: Bus[16]) -> Bus[16]", "usage": "", "summary": "Add 1 to a 16-bit number.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Inc16(a: Bus[16]) -> Bus[16]:\n    return Add16(a, 1)", "nands": 293, "dffs": 0}, "BitRegister": {"name": "BitRegister", "signature": "BitRegister(x: Bit, load: Bit) -> Bit", "usage": "", "summary": "Remember one bit: store x when load is 1, otherwise hold.", "primitive": false, "sequential": true, "origin": "reference", "source": "def BitRegister(x: Bit, load: Bit) -> Bit:\n    out = Wire()\n    out.drive(DFF(Mux(out, x, load)))\n    return out", "nands": 8, "dffs": 1}, "Register": {"name": "Register", "signature": "Register(x: Bus[16], load: Bit) -> Bus[16]", "usage": "", "summary": "Remember a 16-bit number: store x when load is 1, otherwise hold.", "primitive": false, "sequential": true, "origin": "reference", "source": "def Register(x: Bus[16], load: Bit) -> Bus[16]:\n    return [BitRegister(b, load) for b in x]", "nands": 128, "dffs": 16}, "DMux8Way": {"name": "DMux8Way", "signature": "DMux8Way(x: Bit, sel: Bus[3]) -> Bus[8]", "usage": "", "summary": "Send x to wire sel of an 8-bit bus; all other wires are 0.", "primitive": false, "sequential": false, "origin": "reference", "source": "def DMux8Way(x: Bit, sel: Bus[3]) -> Bus[8]:\n    def split(x, sel):\n        if not sel:\n            return [x]\n        half = DMux(x, sel[-1])\n        return split(half.a, sel[:-1]) + split(half.b, sel[:-1])\n\n    return split(x, sel)", "nands": 35, "dffs": 0}, "Mux4Way16": {"name": "Mux4Way16", "signature": "Mux4Way16(a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16], sel: Bus[2]) -> Bus[16]", "usage": "", "summary": "Pick one of four 16-bit buses using a 2-bit sel.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux4Way16(a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16], sel: Bus[2]) -> Bus[16]:\n    return Mux16(Mux16(a, b, sel[0]), Mux16(c, d, sel[0]), sel[1])", "nands": 384, "dffs": 0}, "Mux8Way16": {"name": "Mux8Way16", "signature": "Mux8Way16(a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16], e: Bus[16], f: Bus[16], g: Bus[16], h: Bus[16], sel: Bus[3]) -> Bus[16]", "usage": "", "summary": "Pick one of eight 16-bit buses using a 3-bit sel.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux8Way16(\n    a: Bus[16], b: Bus[16], c: Bus[16], d: Bus[16],\n    e: Bus[16], f: Bus[16], g: Bus[16], h: Bus[16], sel: Bus[3],\n) -> Bus[16]:\n    return Mux16(Mux4Way16(a, b, c, d, sel[:2]), Mux4Way16(e, f, g, h, sel[:2]), sel[2])", "nands": 896, "dffs": 0}, "RAM8": {"name": "RAM8", "signature": "RAM8(x: Bus[16], load: Bit, address: Bus[3]) -> Bus[16]", "usage": "", "summary": "Eight 16-bit registers addressed by a 3-bit address.", "primitive": false, "sequential": true, "origin": "reference", "source": "def RAM8(x: Bus[16], load: Bit, address: Bus[3]) -> Bus[16]:\n    loads = DMux8Way(load, address)\n    registers = [Register(x, one_load) for one_load in loads]\n    return Mux8Way16(*registers, address)", "nands": 1955, "dffs": 128}, "RAM64": {"name": "RAM64", "signature": "RAM64(x: Bus[16], load: Bit, address: Bus[6]) -> Bus[16]", "usage": "", "summary": "Sixty-four 16-bit registers addressed by a 6-bit address.", "primitive": false, "sequential": true, "origin": "reference", "source": "def RAM64(x: Bus[16], load: Bit, address: Bus[6]) -> Bus[16]:\n    loads = DMux8Way(load, address[3:])\n    rams = [RAM8(x, one_load, address[:3]) for one_load in loads]\n    return Mux8Way16(*rams, address[3:])", "nands": 16571, "dffs": 1024}}</script>
     <script type="module" src="./book.js"></script>
   </body>
 </html>

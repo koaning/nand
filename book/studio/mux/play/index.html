@@ -17,9 +17,10 @@
           <p id="tally-text"></p>
           <div class="bar"><i id="bar-fill"></i></div>
         </div>
+        <button type="button" class="glossary-btn" id="glossary-open">Parts glossary</button>
       </nav>
       <main id="app-shell">
-        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span><span id="glossary-live" hidden mo-value="glossary"></span></div>
         <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
       <section class="level" data-level="mux" data-name="Mux" hidden>
         <header class="level-head">
@@ -53,6 +54,7 @@ def Mux(a: Bit, b: Bit, sel: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -78,6 +80,7 @@ def Mux(a: Bit, b: Bit, sel: Bit) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -91,7 +94,7 @@ def Mux(a: Bit, b: Bit, sel: Bit) -&gt; Bit:
 .lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
 .lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
 .lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
-</style><svg class='lvl-blank' viewBox='0 0 420 162' width='420' height='162' role='img' aria-label='Mux, not wired yet'><rect x='150' y='15.0' width='120' height='132' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><text x='22' y='129.0' class='io-label' text-anchor='end'>sel</text><circle cx='42' cy='125.0' r='13' class='io'/><text x='42' y='129.5' class='io-val'>0</text><path d='M55 125.0 H150' class='wire'/><path d='M270 81.0 H340' class='wire'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>out</text><text x='210' y='86.0' class='box-label'>Mux ?</text></svg></div></marimo-cell>
+</style><svg class='lvl-blank' viewBox='0 0 428 162' width='428' height='162' role='img' aria-label='Mux, not wired yet'><rect x='158' y='15.0' width='120' height='132' rx='8' class='box'/><text x='30' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='50' cy='37.0' r='13' class='io'/><text x='50' y='41.5' class='io-val'>0</text><path d='M63 37.0 H158' class='wire'/><text x='30' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='50' cy='81.0' r='13' class='io'/><text x='50' y='85.5' class='io-val'>0</text><path d='M63 81.0 H158' class='wire'/><text x='30' y='129.0' class='io-label' text-anchor='end'>sel</text><circle cx='50' cy='125.0' r='13' class='io'/><text x='50' y='129.5' class='io-val'>0</text><path d='M63 125.0 H158' class='wire'/><path d='M278 81.0 H348' class='wire'/><circle cx='361' cy='81.0' r='13' class='io'/><text x='361' y='85.5' class='io-val'>?</text><text x='382' y='85.0' class='io-label'>out</text><text x='218' y='86.0' class='box-label'>Mux ?</text></svg></div></marimo-cell>
             </div>
         </div>
         <footer class="level-foot">
@@ -131,6 +134,7 @@ def DMux(x: Bit, sel: Bit) -&gt; {&quot;a&quot;: Bit, &quot;b&quot;: Bit}:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -156,6 +160,7 @@ def DMux(x: Bit, sel: Bit) -&gt; {&quot;a&quot;: Bit, &quot;b&quot;: Bit}:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -169,7 +174,7 @@ def DMux(x: Bit, sel: Bit) -&gt; {&quot;a&quot;: Bit, &quot;b&quot;: Bit}:
 .lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
 .lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
 .lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
-</style><svg class='lvl-blank' viewBox='0 0 420 118' width='420' height='118' role='img' aria-label='DMux, not wired yet'><rect x='150' y='15.0' width='120' height='88' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>x</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire'/><text x='22' y='85.0' class='io-label' text-anchor='end'>sel</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><path d='M270 37.0 H340' class='wire'/><circle cx='353' cy='37.0' r='13' class='io'/><text x='353' y='41.5' class='io-val'>?</text><text x='374' y='41.0' class='io-label'>a</text><path d='M270 81.0 H340' class='wire'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>b</text><text x='210' y='64.0' class='box-label'>DMux ?</text></svg></div></marimo-cell>
+</style><svg class='lvl-blank' viewBox='0 0 428 118' width='428' height='118' role='img' aria-label='DMux, not wired yet'><rect x='158' y='15.0' width='120' height='88' rx='8' class='box'/><text x='30' y='41.0' class='io-label' text-anchor='end'>x</text><circle cx='50' cy='37.0' r='13' class='io'/><text x='50' y='41.5' class='io-val'>0</text><path d='M63 37.0 H158' class='wire'/><text x='30' y='85.0' class='io-label' text-anchor='end'>sel</text><circle cx='50' cy='81.0' r='13' class='io'/><text x='50' y='85.5' class='io-val'>0</text><path d='M63 81.0 H158' class='wire'/><path d='M278 37.0 H348' class='wire'/><circle cx='361' cy='37.0' r='13' class='io'/><text x='361' y='41.5' class='io-val'>?</text><text x='382' y='41.0' class='io-label'>a</text><path d='M278 81.0 H348' class='wire'/><circle cx='361' cy='81.0' r='13' class='io'/><text x='361' y='85.5' class='io-val'>?</text><text x='382' y='85.0' class='io-label'>b</text><text x='218' y='64.0' class='box-label'>DMux ?</text></svg></div></marimo-cell>
             </div>
         </div>
         <footer class="level-foot">
@@ -209,6 +214,7 @@ def Not16(a: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -234,6 +240,7 @@ def Not16(a: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -288,6 +295,7 @@ def And16(a: Bus[16], b: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -313,6 +321,7 @@ def And16(a: Bus[16], b: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -367,6 +376,7 @@ def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -392,6 +402,7 @@ def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -405,7 +416,7 @@ def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -&gt; Bus[16]:
 .lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
 .lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
 .lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
-</style><svg class='lvl-blank' viewBox='0 0 420 162' width='420' height='162' role='img' aria-label='Mux16, not wired yet'><rect x='150' y='15.0' width='120' height='132' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire bus'/><text x='22' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire bus'/><text x='22' y='129.0' class='io-label' text-anchor='end'>sel</text><circle cx='42' cy='125.0' r='13' class='io'/><text x='42' y='129.5' class='io-val'>0</text><path d='M55 125.0 H150' class='wire'/><path d='M270 81.0 H340' class='wire bus'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>out</text><text x='210' y='86.0' class='box-label'>Mux16 ?</text></svg></div></marimo-cell>
+</style><svg class='lvl-blank' viewBox='0 0 428 162' width='428' height='162' role='img' aria-label='Mux16, not wired yet'><rect x='158' y='15.0' width='120' height='132' rx='8' class='box'/><text x='30' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='50' cy='37.0' r='13' class='io'/><text x='50' y='41.5' class='io-val'>0</text><path d='M63 37.0 H158' class='wire bus'/><text x='30' y='85.0' class='io-label' text-anchor='end'>b</text><circle cx='50' cy='81.0' r='13' class='io'/><text x='50' y='85.5' class='io-val'>0</text><path d='M63 81.0 H158' class='wire bus'/><text x='30' y='129.0' class='io-label' text-anchor='end'>sel</text><circle cx='50' cy='125.0' r='13' class='io'/><text x='50' y='129.5' class='io-val'>0</text><path d='M63 125.0 H158' class='wire'/><path d='M278 81.0 H348' class='wire bus'/><circle cx='361' cy='81.0' r='13' class='io'/><text x='361' y='85.5' class='io-val'>?</text><text x='382' y='85.0' class='io-label'>out</text><text x='218' y='86.0' class='box-label'>Mux16 ?</text></svg></div></marimo-cell>
             </div>
         </div>
         <footer class="level-foot">
@@ -447,6 +458,7 @@ def Or8Way(a: Bus[8]) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -472,6 +484,7 @@ def Or8Way(a: Bus[8]) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -493,8 +506,38 @@ def Or8Way(a: Bus[8]) -&gt; Bit:
           <a class="next" data-next="or8way" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         </footer>
       </section>
+      <dialog class="glossary" id="glossary-dialog" aria-labelledby="glossary-title">
+        <div class="glossary-head">
+          <div class="glossary-heading">
+            <p class="label">Parts glossary</p>
+            <h2 id="glossary-title"></h2>
+          </div>
+          <button type="button" class="glossary-close" aria-label="Close glossary">&times;</button>
+        </div>
+        <div class="glossary-tabs" role="tablist" aria-label="Available parts"></div>
+        <div class="glossary-body">
+          <div class="glossary-info">
+            <p class="glossary-summary"></p>
+            <div class="glossary-sig-row">
+              <code class="glossary-sig"></code>
+              <span class="glossary-badge"></span>
+              <span class="glossary-meta"></span>
+            </div>
+            <p class="glossary-usage" hidden><code></code></p>
+          </div>
+          <div class="panel glossary-widget-panel">
+            <div class="panel-title"><span>Try it</span><span class="muted glossary-hint"></span></div>
+            <marimo-cell name="glossary_chip" data-skeleton="none"><div class="first"><p class="glossary-wait">Starting Python…</p></div></marimo-cell>
+          </div>
+          <div class="panel glossary-code-panel">
+            <div class="panel-title"><span class="glossary-code-title">Reference solution</span></div>
+            <pre class="glossary-code"><code></code></pre>
+          </div>
+        </div>
+      </dialog>
       </main>
     </div>
+    <script id="glossary-data" type="application/json">{"Nand": {"name": "Nand", "signature": "Nand(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "0 only when both inputs are 1; 1 in every other case.", "primitive": true, "sequential": false, "origin": "primitive", "source": "", "nands": 1, "dffs": 0}, "Not": {"name": "Not", "signature": "Not(a: Bit) -> Bit", "usage": "", "summary": "One wire in, the opposite out.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not(a: Bit) -> Bit:\n    return Nand(a, a)", "nands": 1, "dffs": 0}, "And": {"name": "And", "signature": "And(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 only when both inputs are 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And(a: Bit, b: Bit) -> Bit:\n    return Not(Nand(a, b))", "nands": 2, "dffs": 0}, "Or": {"name": "Or", "signature": "Or(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when at least one input is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Or(a: Bit, b: Bit) -> Bit:\n    return Nand(Not(a), Not(b))", "nands": 3, "dffs": 0}, "Xor": {"name": "Xor", "signature": "Xor(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when the two inputs differ.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Xor(a: Bit, b: Bit) -> Bit:\n    return And(Or(a, b), Nand(a, b))", "nands": 6, "dffs": 0}, "Mux": {"name": "Mux", "signature": "Mux(a: Bit, b: Bit, sel: Bit) -> Bit", "usage": "", "summary": "Pick a when sel is 0, or b when sel is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux(a: Bit, b: Bit, sel: Bit) -> Bit:\n    return Or(And(a, Not(sel)), And(b, sel))", "nands": 8, "dffs": 0}, "DMux": {"name": "DMux", "signature": "DMux(x: Bit, sel: Bit) -> {\"a\": Bit, \"b\": Bit}", "usage": "out = DMux(x, sel)  # out.a, out.b", "summary": "Route x to a when sel is 0, or to b when sel is 1; the other is 0.", "primitive": false, "sequential": false, "origin": "reference", "source": "def DMux(x: Bit, sel: Bit) -> {\"a\": Bit, \"b\": Bit}:\n    return {\"a\": And(x, Not(sel)), \"b\": And(x, sel)}", "nands": 5, "dffs": 0}, "Not16": {"name": "Not16", "signature": "Not16(a: Bus[16]) -> Bus[16]", "usage": "", "summary": "Flip all sixteen wires of a bus.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not16(a: Bus[16]) -> Bus[16]:\n    return [Not(w) for w in a]", "nands": 16, "dffs": 0}, "And16": {"name": "And16", "signature": "And16(a: Bus[16], b: Bus[16]) -> Bus[16]", "usage": "", "summary": "And two 16-bit buses, wire by wire.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And16(a: Bus[16], b: Bus[16]) -> Bus[16]:\n    return [And(x, y) for x, y in zip(a, b)]", "nands": 32, "dffs": 0}, "Mux16": {"name": "Mux16", "signature": "Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]", "usage": "", "summary": "Pick between two 16-bit buses with sel.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]:\n    return [Mux(x, y, sel) for x, y in zip(a, b)]", "nands": 128, "dffs": 0}}</script>
     <script type="module" src="./book.js"></script>
   </body>
 </html>

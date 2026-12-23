@@ -15,9 +15,9 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
     from nand import DFF, ChipView, Nand, Wire, gates
-    from nand.levels import Editor, Level, Saved, part_name
+    from nand.levels import Editor, Level, Saved, glossary_data, part_name
 
-    return ChipView, DFF, Editor, Level, Nand, Saved, Wire, gates, mo, part_name
+    return ChipView, DFF, Editor, Level, Nand, Saved, Wire, gates, glossary_data, mo, part_name
 
 
 @app.cell
@@ -336,6 +336,33 @@ def pc_chip(ChipView, LEVELS, mo, pc_try):
 def _(bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, ram64_try, pc_try):
     progress = [t.status() for t in (bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, ram64_try, pc_try,)]
     return (progress,)
+
+
+@app.cell
+def _(
+    BEFORE,
+    bitregister_try,
+    dmux8way_try,
+    glossary_data,
+    mux4way16_try,
+    mux8way16_try,
+    ram64_try,
+    ram8_try,
+    register_try,
+    saved,
+):
+    glossary_chips, glossary = glossary_data(
+        BEFORE,
+        attempts=(bitregister_try, register_try, dmux8way_try, mux4way16_try, mux8way16_try, ram8_try, ram64_try),
+        saved=saved,
+    )
+    return glossary, glossary_chips
+
+
+@app.cell
+def glossary_chip(ChipView, glossary_chips, mo):
+    mo.ui.anywidget(ChipView(next(iter(glossary_chips.values())), table=True, plain=True, catalog=glossary_chips))
+    return
 
 
 if __name__ == "__main__":

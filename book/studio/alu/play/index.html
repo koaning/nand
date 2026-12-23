@@ -17,9 +17,10 @@
           <p id="tally-text"></p>
           <div class="bar"><i id="bar-fill"></i></div>
         </div>
+        <button type="button" class="glossary-btn" id="glossary-open">Parts glossary</button>
       </nav>
       <main id="app-shell">
-        <div hidden><span id="progress-data" hidden mo-value="progress"></span></div>
+        <div hidden><span id="progress-data" hidden mo-value="progress"></span><span id="glossary-live" hidden mo-value="glossary"></span></div>
         <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
       <section class="level" data-level="halfadder" data-name="HalfAdder" hidden>
         <header class="level-head">
@@ -57,6 +58,7 @@ def HalfAdder(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -82,6 +84,7 @@ def HalfAdder(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -139,6 +142,7 @@ def FullAdder(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -164,6 +168,7 @@ def FullAdder(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -225,6 +230,7 @@ def Add16(a: Bus[16], b: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -250,6 +256,7 @@ def Add16(a: Bus[16], b: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -305,6 +312,7 @@ def Inc16(a: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -330,6 +338,7 @@ def Inc16(a: Bus[16]) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -385,6 +394,7 @@ def IsZero16(a: Bus[16]) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -410,6 +420,7 @@ def IsZero16(a: Bus[16]) -&gt; Bit:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -466,6 +477,7 @@ def Prep(a: Bus[16], zero: Bit, negate: Bit) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -491,6 +503,7 @@ def Prep(a: Bus[16], zero: Bit, negate: Bit) -&gt; Bus[16]:
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -504,7 +517,7 @@ def Prep(a: Bus[16], zero: Bit, negate: Bit) -&gt; Bus[16]:
 .lvl-blank .io-label{font:13px var(--lvl-mono,ui-monospace,monospace);fill:#737373}
 .lvl-blank .box{fill:#fafafa;stroke:#d4d4d4;stroke-width:1.5;stroke-dasharray:5 5}
 .lvl-blank .box-label{font:600 13px var(--lvl-mono,ui-monospace,monospace);text-anchor:middle;fill:#a3a3a3}
-</style><svg class='lvl-blank' viewBox='0 0 420 162' width='420' height='162' role='img' aria-label='Prep, not wired yet'><rect x='150' y='15.0' width='120' height='132' rx='8' class='box'/><text x='22' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='42' cy='37.0' r='13' class='io'/><text x='42' y='41.5' class='io-val'>0</text><path d='M55 37.0 H150' class='wire bus'/><text x='22' y='85.0' class='io-label' text-anchor='end'>zero</text><circle cx='42' cy='81.0' r='13' class='io'/><text x='42' y='85.5' class='io-val'>0</text><path d='M55 81.0 H150' class='wire'/><text x='22' y='129.0' class='io-label' text-anchor='end'>negate</text><circle cx='42' cy='125.0' r='13' class='io'/><text x='42' y='129.5' class='io-val'>0</text><path d='M55 125.0 H150' class='wire'/><path d='M270 81.0 H340' class='wire bus'/><circle cx='353' cy='81.0' r='13' class='io'/><text x='353' y='85.5' class='io-val'>?</text><text x='374' y='85.0' class='io-label'>out</text><text x='210' y='86.0' class='box-label'>Prep ?</text></svg></div></marimo-cell>
+</style><svg class='lvl-blank' viewBox='0 0 452 162' width='452' height='162' role='img' aria-label='Prep, not wired yet'><rect x='182' y='15.0' width='120' height='132' rx='8' class='box'/><text x='54' y='41.0' class='io-label' text-anchor='end'>a</text><circle cx='74' cy='37.0' r='13' class='io'/><text x='74' y='41.5' class='io-val'>0</text><path d='M87 37.0 H182' class='wire bus'/><text x='54' y='85.0' class='io-label' text-anchor='end'>zero</text><circle cx='74' cy='81.0' r='13' class='io'/><text x='74' y='85.5' class='io-val'>0</text><path d='M87 81.0 H182' class='wire'/><text x='54' y='129.0' class='io-label' text-anchor='end'>negate</text><circle cx='74' cy='125.0' r='13' class='io'/><text x='74' y='129.5' class='io-val'>0</text><path d='M87 125.0 H182' class='wire'/><path d='M302 81.0 H372' class='wire bus'/><circle cx='385' cy='81.0' r='13' class='io'/><text x='385' y='85.5' class='io-val'>?</text><text x='406' y='85.0' class='io-label'>out</text><text x='242' y='86.0' class='box-label'>Prep ?</text></svg></div></marimo-cell>
             </div>
         </div>
         <footer class="level-foot">
@@ -554,6 +567,7 @@ def ALU(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -579,6 +593,7 @@ def ALU(
 .lvl-table td{padding:5px 14px;text-align:center;white-space:nowrap;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td.bus{font-size:12.5px;letter-spacing:-.02em}
 .lvl-table td.note{text-align:left;opacity:.55}
+.lvl-table td.tick{opacity:.45}
 .lvl-table .sep{border-left:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lvl-table td:last-child{width:2em;padding-left:0;font-weight:700}
 .lvl-table tr.todo td.yours{opacity:.3}
@@ -600,8 +615,38 @@ def ALU(
           <a class="next" data-next="alu" href="#">Next level<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         </footer>
       </section>
+      <dialog class="glossary" id="glossary-dialog" aria-labelledby="glossary-title">
+        <div class="glossary-head">
+          <div class="glossary-heading">
+            <p class="label">Parts glossary</p>
+            <h2 id="glossary-title"></h2>
+          </div>
+          <button type="button" class="glossary-close" aria-label="Close glossary">&times;</button>
+        </div>
+        <div class="glossary-tabs" role="tablist" aria-label="Available parts"></div>
+        <div class="glossary-body">
+          <div class="glossary-info">
+            <p class="glossary-summary"></p>
+            <div class="glossary-sig-row">
+              <code class="glossary-sig"></code>
+              <span class="glossary-badge"></span>
+              <span class="glossary-meta"></span>
+            </div>
+            <p class="glossary-usage" hidden><code></code></p>
+          </div>
+          <div class="panel glossary-widget-panel">
+            <div class="panel-title"><span>Try it</span><span class="muted glossary-hint"></span></div>
+            <marimo-cell name="glossary_chip" data-skeleton="none"><div class="first"><p class="glossary-wait">Starting Python…</p></div></marimo-cell>
+          </div>
+          <div class="panel glossary-code-panel">
+            <div class="panel-title"><span class="glossary-code-title">Reference solution</span></div>
+            <pre class="glossary-code"><code></code></pre>
+          </div>
+        </div>
+      </dialog>
       </main>
     </div>
+    <script id="glossary-data" type="application/json">{"Nand": {"name": "Nand", "signature": "Nand(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "0 only when both inputs are 1; 1 in every other case.", "primitive": true, "sequential": false, "origin": "primitive", "source": "", "nands": 1, "dffs": 0}, "Not": {"name": "Not", "signature": "Not(a: Bit) -> Bit", "usage": "", "summary": "One wire in, the opposite out.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not(a: Bit) -> Bit:\n    return Nand(a, a)", "nands": 1, "dffs": 0}, "And": {"name": "And", "signature": "And(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 only when both inputs are 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And(a: Bit, b: Bit) -> Bit:\n    return Not(Nand(a, b))", "nands": 2, "dffs": 0}, "Or": {"name": "Or", "signature": "Or(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when at least one input is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Or(a: Bit, b: Bit) -> Bit:\n    return Nand(Not(a), Not(b))", "nands": 3, "dffs": 0}, "Xor": {"name": "Xor", "signature": "Xor(a: Bit, b: Bit) -> Bit", "usage": "", "summary": "1 when the two inputs differ.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Xor(a: Bit, b: Bit) -> Bit:\n    return And(Or(a, b), Nand(a, b))", "nands": 6, "dffs": 0}, "Not16": {"name": "Not16", "signature": "Not16(a: Bus[16]) -> Bus[16]", "usage": "", "summary": "Flip all sixteen wires of a bus.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Not16(a: Bus[16]) -> Bus[16]:\n    return [Not(w) for w in a]", "nands": 16, "dffs": 0}, "And16": {"name": "And16", "signature": "And16(a: Bus[16], b: Bus[16]) -> Bus[16]", "usage": "", "summary": "And two 16-bit buses, wire by wire.", "primitive": false, "sequential": false, "origin": "reference", "source": "def And16(a: Bus[16], b: Bus[16]) -> Bus[16]:\n    return [And(x, y) for x, y in zip(a, b)]", "nands": 32, "dffs": 0}, "Mux16": {"name": "Mux16", "signature": "Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]", "usage": "", "summary": "Pick between two 16-bit buses with sel.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Mux16(a: Bus[16], b: Bus[16], sel: Bit) -> Bus[16]:\n    return [Mux(x, y, sel) for x, y in zip(a, b)]", "nands": 128, "dffs": 0}, "Or8Way": {"name": "Or8Way", "signature": "Or8Way(a: Bus[8]) -> Bit", "usage": "", "summary": "1 if any wire in an 8-bit bus is 1.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Or8Way(a: Bus[8]) -> Bit:\n    bits = list(a)\n    while len(bits) > 1:\n        bits = [Or(x, y) for x, y in zip(bits[::2], bits[1::2])]\n    return bits[0]", "nands": 21, "dffs": 0}, "HalfAdder": {"name": "HalfAdder", "signature": "HalfAdder(a: Bit, b: Bit) -> {\"sum\": Bit, \"carry\": Bit}", "usage": "out = HalfAdder(a, b)  # out.sum, out.carry", "summary": "Add two bits, returning sum and carry.", "primitive": false, "sequential": false, "origin": "reference", "source": "def HalfAdder(a: Bit, b: Bit) -> {\"sum\": Bit, \"carry\": Bit}:\n    return {\"sum\": Xor(a, b), \"carry\": And(a, b)}", "nands": 8, "dffs": 0}, "FullAdder": {"name": "FullAdder", "signature": "FullAdder(a: Bit, b: Bit, c: Bit) -> {\"sum\": Bit, \"carry\": Bit}", "usage": "out = FullAdder(a, b, c)  # out.sum, out.carry", "summary": "Add three bits, returning sum and carry.", "primitive": false, "sequential": false, "origin": "reference", "source": "def FullAdder(a: Bit, b: Bit, c: Bit) -> {\"sum\": Bit, \"carry\": Bit}:\n    h1 = HalfAdder(a, b)\n    h2 = HalfAdder(h1.sum, c)\n    return {\"sum\": h2.sum, \"carry\": Or(h1.carry, h2.carry)}", "nands": 19, "dffs": 0}, "Add16": {"name": "Add16", "signature": "Add16(a: Bus[16], b: Bus[16]) -> Bus[16]", "usage": "", "summary": "Add two 16-bit numbers, ignoring overflow.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Add16(a: Bus[16], b: Bus[16]) -> Bus[16]:\n    first = HalfAdder(a[0], b[0])\n    out, carry = [first.sum], first.carry\n    for x, y in zip(a[1:], b[1:]):\n        fa = FullAdder(x, y, carry)\n        out.append(fa.sum)\n        carry = fa.carry\n    return out", "nands": 293, "dffs": 0}, "Inc16": {"name": "Inc16", "signature": "Inc16(a: Bus[16]) -> Bus[16]", "usage": "", "summary": "Add 1 to a 16-bit number.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Inc16(a: Bus[16]) -> Bus[16]:\n    return Add16(a, 1)", "nands": 293, "dffs": 0}, "IsZero16": {"name": "IsZero16", "signature": "IsZero16(a: Bus[16]) -> Bit", "usage": "", "summary": "1 when every wire of a 16-bit bus is 0.", "primitive": false, "sequential": false, "origin": "reference", "source": "def IsZero16(a: Bus[16]) -> Bit:\n    return Not(Or(Or8Way(a[:8]), Or8Way(a[8:])))", "nands": 46, "dffs": 0}, "Prep": {"name": "Prep", "signature": "Prep(a: Bus[16], zero: Bit, negate: Bit) -> Bus[16]", "usage": "", "summary": "Optionally zero a 16-bit bus, then optionally flip every bit.", "primitive": false, "sequential": false, "origin": "reference", "source": "def Prep(a: Bus[16], zero: Bit, negate: Bit) -> Bus[16]:\n    zeroed = Mux16(a, 0, zero)\n    return Mux16(zeroed, Not16(zeroed), negate)", "nands": 272, "dffs": 0}}</script>
     <script type="module" src="./book.js"></script>
   </body>
 </html>

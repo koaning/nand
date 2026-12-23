@@ -10,12 +10,14 @@ Run it again after changing a level; scripts/build_book.py also runs it.
 """
 
 import importlib.util
+import json
 import re
 import sys
 from html import escape
 from pathlib import Path
 
 from nand import Nand, gates
+from nand.levels import glossary_data
 
 
 def fill(notebook: Path, view="play"):
@@ -25,7 +27,8 @@ def fill(notebook: Path, view="play"):
     _, defs = module.app.run()
     page = notebook.parent / "studio" / notebook.stem / view / "index.html"
     html = page.read_text()
-    earlier = list(defs.get("BEFORE", [Nand]))  # what earlier chapters built
+    before = list(defs.get("BEFORE", [Nand]))  # what earlier chapters built
+    earlier = list(before)
     for name, level in defs["LEVELS"].items():
         start = level.starter(earlier)
         first = {
@@ -39,6 +42,11 @@ def fill(notebook: Path, view="play"):
             html, n = host.subn(lambda m: f"{m.group(1)}<div class='first'>{inner}</div>{m.group(2)}", html)
             assert n == 1, f"{page}: expected one <marimo-cell name=\"{name.lower()}_{kind}\">"
         earlier.append(getattr(gates, name))
+    _, entries = glossary_data(before, levels=list(defs["LEVELS"].keys())[:-1])
+    payload = json.dumps(entries, ensure_ascii=False).replace("</", "<\\/")
+    glossary_tag = re.compile(r'(<script id="glossary-data" type="application/json">).*?(</script>)', re.S)
+    html, n = glossary_tag.subn(lambda m: f"{m.group(1)}{payload}{m.group(2)}", html)
+    assert n == 1, f'{page}: expected one <script id="glossary-data" type="application/json">'
     page.write_text(html)
     print(f"filled {page}")
 

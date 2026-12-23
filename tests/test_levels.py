@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from nand import Nand, gates
-from nand.levels import Editor, part_name
+from nand import DFF, ChipView, Nand, gates
+from nand.core import Chip
+from nand.levels import PART_NOTES, Editor, chip_signature, chip_usage, glossary_data, part_name
 
 BOOK = Path(__file__).resolve().parent.parent / "book"
 
@@ -274,6 +275,141 @@ def test_sequential_grading_and_errors():
     )
     assert bad_bank.chip and not bad_bank.solved
     assert 0 < bad_bank.right < len(bad_bank.rows)
+
+
+def test_chip_source_captured_cleanly():
+    assert Nand.source == ""
+    assert DFF.source == ""
+    for c in (gates.DMux, gates.Mux, gates.BitRegister):
+        assert c.source.startswith(f"def {c.name}("), c.source
+        assert "@chip" not in c.source
+
+
+def test_chip_view_supports_primitives_and_catalog_switching():
+    nand_view = ChipView(Nand)
+    assert nand_view.glossary is False
+    assert nand_view.crumbs == ["Nand"]
+    assert len(nand_view.rows) == 4
+    assert nand_view.nand_count == 1 and nand_view.dff_count == 0
+    assert nand_view.wire_values["out:out"] == 1
+    nand_view.values = {"a": 1, "b": 1}
+    assert nand_view.wire_values["out:out"] == 0
+
+    dff_view = ChipView(DFF)
+    assert dff_view.crumbs == ["DFF"]
+    assert dff_view.dff_count == 1
+    assert dff_view.rows == []
+    assert dff_view.wire_values["out:out"] == 0
+    dff_view.values = {"x": 1}
+    dff_view._on_msg(None, {"tick": 1}, [])
+    assert dff_view.wire_values["out:out"] == 1
+    assert dff_view.time == 1
+    assert dff_view.history == [[1, 1, 1]]
+
+    catalog = {"Nand": Nand, "DFF": DFF, "DMux": gates.DMux, "BitRegister": gates.BitRegister}
+    view = ChipView(Nand, catalog=catalog)
+    assert view.glossary is True
+    assert view.crumbs == ["Nand"]
+    assert len(view.rows) == 4
+
+    view._on_msg(None, {"select": "BitRegister"}, [])
+    assert view.graph["name"] == "BitRegister"
+    assert view.crumbs == ["BitRegister"]
+    assert view.dff_count == 1
+    assert view.rows == []
+    view.values = {"x": 1, "load": 1}
+    view._on_msg(None, {"tick": 1}, [])
+    assert len(view.history) == 1
+
+    # Switching resets history and updates graph/rows/dff_count
+    view._on_msg(None, {"select": "DMux"}, [])
+    assert view.graph["name"] == "DMux"
+    assert view.crumbs == ["DMux"]
+    assert view.dff_count == 0
+    assert len(view.rows) == 4
+    assert view.history == []
+
+    view._on_msg(None, {"select": "DFF"}, [])
+    assert view.graph["name"] == "DFF"
+    assert view.crumbs == ["DFF"]
+    assert view.dff_count == 1
+    assert view.history == []
+
+
+@pytest.mark.parametrize("name", ["gates", "mux", "alu", "memory"])
+def test_glossary_data_static_for_every_chapter(name):
+    before, levels = chapter(name)
+    earlier_levels = list(levels.keys())[:-1]
+    chips, entries = glossary_data(before, levels=earlier_levels)
+    expected = [c.name for c in before if isinstance(c, Chip)] + earlier_levels
+    assert list(chips.keys()) == expected
+    assert list(entries.keys()) == expected
+    assert "Wire" not in entries
+    for entry_name, meta in entries.items():
+        assert meta["name"] == entry_name
+        assert meta["signature"] == chip_signature(chips[entry_name])
+        assert meta["summary"] == PART_NOTES[entry_name]
+        assert meta["summary"] != ""
+        if chips[entry_name].is_primitive:
+            assert meta["origin"] == "primitive"
+            assert meta["source"] == ""
+        else:
+            assert meta["origin"] == "reference"
+            assert f"def {entry_name}(" in meta["source"]
+        assert isinstance(meta["nands"], int)
+        assert isinstance(meta["dffs"], int)
+
+
+def test_glossary_usage_and_saved_reconstruction():
+    for multi in (gates.DMux, gates.HalfAdder, gates.FullAdder, gates.ALU):
+        usage = chip_usage(multi)
+        assert multi.name in usage
+        for out_name in multi.outputs:
+            assert f".{out_name}" in usage
+    assert chip_usage(gates.Not) == ""
+    assert chip_usage(gates.Mux16) == ""
+
+    before, levels = chapter("memory")
+    # Valid saved solutions including cross-chapter Inc16 calling Add16 (not in memory BEFORE)
+    valid_saved = {
+        "Not": "from parts import Nand\n" + SOLUTIONS["Not"],
+        "DMux": "from parts import And, Not\n" + SOLUTIONS["DMux"],
+        "Inc16": "from parts import Add16\n" + SOLUTIONS["Inc16"],
+    }
+    bit_attempt = levels["BitRegister"].attempt(
+        "from parts import DFF, Mux\n" + SOLUTIONS["BitRegister"],
+        {part_name(c): c for c in before},
+    )
+    reg_attempt = levels["Register"].attempt(levels["Register"].starter(before), {part_name(c): c for c in before})
+    chips, entries = glossary_data(before, attempts=(bit_attempt, reg_attempt), saved=valid_saved)
+
+    assert entries["Nand"]["origin"] == "primitive"
+    assert entries["DFF"]["origin"] == "primitive"
+    assert "Wire" not in entries
+    assert entries["Not"]["origin"] == "yours"
+    assert chips["Not"] is not gates.Not
+    assert entries["DMux"]["origin"] == "yours"
+    assert entries["Inc16"]["origin"] == "yours"
+    assert chips["Inc16"] is not gates.Inc16
+    assert entries["BitRegister"]["origin"] == "yours"
+    assert chips["BitRegister"] is bit_attempt.chip
+    assert entries["Register"]["origin"] == "reference"
+    assert chips["Register"] is gates.Register
+    assert entries["Mux"]["origin"] == "reference"
+
+    # Invalid saved code falls back cleanly to reference without raising
+    bad_saved = {
+        "Not": "from parts import Nand\ndef Not(a: Bit) -> Bit:\n    return ...\n",  # incomplete
+        "And": "def And(a, b):\n    return (\n",  # syntax error
+        "Or": "def Or(x, y): return Nand(x, y)\n",  # wrong pin names
+        "Xor": "def Xor(a, b): return a\n",  # functionally wrong
+        "Mux16": "def Mux16(a: Bit, b: Bit, sel: Bit) -> Bit: return a\n",  # wrong widths
+        "Inc16": "def Inc16(a: Bus[16]) -> Bus[16]: return a\n",  # functionally wrong wide chip
+    }
+    _, fallback = glossary_data(before, attempts=(), saved=bad_saved)
+    for entry_name in bad_saved:
+        assert fallback[entry_name]["origin"] == "reference", entry_name
+        assert f"def {entry_name}(" in fallback[entry_name]["source"]
 
 
 def test_memory_starter_imports_wire():
