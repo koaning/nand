@@ -1,3 +1,10 @@
+# /// script
+# requires-python = ">=3.10,<3.15"
+#
+# [tool.marimo-studio]
+# default = "play"
+# ///
+
 import marimo
 
 __generated_with = "0.26.1"
@@ -341,6 +348,147 @@ def _(Add16, And16, DMux, Inc16, Mux, Mux16, Not16, Or8Way, product, random):
             assert Add16(a, b) == (a + b) & 0xFFFF
             assert Inc16(a) == (a + 1) & 0xFFFF
         assert Add16(0xFFFF, 1) == 0
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    from html import escape
+    from nand.levels import Editor, Level
+
+    def show_attempt(attempt):
+        items = []
+        if attempt.error:
+            items.append(mo.Html(f"<pre class='lab-err'>{escape(attempt.error)}</pre>"))
+        elif attempt.solved:
+            items.append(
+                mo.Html(f"<p class='lab-status ok'>All {len(attempt.rows)} tests pass · {attempt.nands} Nand</p>")
+            )
+        else:
+            items.append(
+                mo.Html(
+                    f"<p class='lab-status bad'>{attempt.right} / {len(attempt.rows)} tests pass · {attempt.nands} Nand</p>"
+                )
+            )
+        items.append(attempt)
+        return mo.vstack(items, gap=0.4)
+
+    LAB_LEVELS = {
+        "Mux": Level("Mux", ["a", "b", "sel"], lambda a, b, sel: b if sel else a, best=4),
+        "Or8Way": Level(
+            "Or8Way",
+            ["a"],
+            lambda a: int(a != 0),
+            widths={"a": 8},
+            cases=[0, 1, 0b0001_0000, 0b1000_0000, 0b1010_0101, 0xFF],
+            best=21,
+        ),
+        "Add16": Level(
+            "Add16",
+            ["a", "b"],
+            lambda a, b: (a + b) & 0xFFFF,
+            widths={"a": 16, "b": 16, "out": 16},
+            cases=[(2, 1), (1, 1), (7, 9), (41, 1), (0xFFFF, 1), (5, 0xFFFD)],
+            numbers="dec",
+            best=298,
+        ),
+    }
+    return Editor, LAB_LEVELS, show_attempt
+
+
+@app.cell(hide_code=True)
+def lab_mux_editor(And, Editor, Not, Or, mo):
+    _buggy = """\
+from parts import Not, And, Or
+
+def Mux(a: Bit, b: Bit, sel: Bit) -> Bit:
+    return Or(And(a, sel), And(b, Not(sel)))
+"""
+    mux_editor = mo.ui.anywidget(Editor(_buggy, parts=[Not, And, Or]))
+    mux_editor
+    return (mux_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_mux_result(And, LAB_LEVELS, Not, Or, mux_editor, show_attempt):
+    mux_try = LAB_LEVELS["Mux"].attempt(
+        mux_editor.value["code"], {"Not": Not, "And": And, "Or": Or}
+    )
+    show_attempt(mux_try)
+    return (mux_try,)
+
+
+@app.cell(hide_code=True)
+def lab_mux_chip(ChipView, LAB_LEVELS, mo, mux_try):
+    mo.ui.anywidget(ChipView(mux_try.chip, table=False, plain=True)) if mux_try.chip else mo.Html(
+        LAB_LEVELS["Mux"].blank()
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def lab_or8_editor(Editor, Or, mo):
+    _buggy = """\
+from parts import Or
+
+def Or8Way(a: Bus[8]) -> Bit:
+    low = Or(Or(a[0], a[1]), Or(a[2], a[3]))
+    high = Or(Or(a[4], a[5]), Or(a[6], a[6]))
+    return Or(low, high)
+"""
+    or8_editor = mo.ui.anywidget(Editor(_buggy, parts=[Or]))
+    or8_editor
+    return (or8_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_or8_result(LAB_LEVELS, Or, or8_editor, show_attempt):
+    or8_try = LAB_LEVELS["Or8Way"].attempt(or8_editor.value["code"], {"Or": Or})
+    show_attempt(or8_try)
+    return (or8_try,)
+
+
+@app.cell(hide_code=True)
+def lab_or8_chip(ChipView, LAB_LEVELS, mo, or8_try):
+    mo.ui.anywidget(ChipView(or8_try.chip, table=False, plain=True)) if or8_try.chip else mo.Html(
+        LAB_LEVELS["Or8Way"].blank()
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def lab_add16_editor(Editor, FullAdder, HalfAdder, mo):
+    _buggy = """\
+from parts import HalfAdder, FullAdder
+
+def Add16(a: Bus[16], b: Bus[16]) -> Bus[16]:
+    first = HalfAdder(a[0], b[0])
+    out, carry = [first.sum], first.carry
+    for x, y in zip(a[1:], b[1:]):
+        fa = FullAdder(x, y, 0)
+        out.append(fa.sum)
+        carry = fa.carry
+    return out
+"""
+    add16_editor = mo.ui.anywidget(Editor(_buggy, parts=[HalfAdder, FullAdder]))
+    add16_editor
+    return (add16_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_add16_result(FullAdder, HalfAdder, LAB_LEVELS, add16_editor, show_attempt):
+    add16_try = LAB_LEVELS["Add16"].attempt(
+        add16_editor.value["code"], {"HalfAdder": HalfAdder, "FullAdder": FullAdder}
+    )
+    show_attempt(add16_try)
+    return (add16_try,)
+
+
+@app.cell(hide_code=True)
+def lab_add16_chip(ChipView, LAB_LEVELS, add16_try, mo):
+    mo.ui.anywidget(ChipView(add16_try.chip, table=False, plain=True)) if add16_try.chip else mo.Html(
+        LAB_LEVELS["Add16"].blank()
+    )
+    return
 
 
 if __name__ == "__main__":

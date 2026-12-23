@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>The ALU</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./lesson.css">
+  </head>
+  <body data-title="The ALU">
+    <div class="layout">
+      <nav class="rail" aria-label="Lesson sections">
+        <p class="rail-title">
+          The ALU
+          <span>Notebook 03 · Fix the bug</span>
+        </p>
+        <p class="label">Exercises</p>
+        <ol id="step-list"></ol>
+        <div class="tally">
+          <p id="tally-text"></p>
+          <div class="bar"><i id="bar-fill"></i></div>
+        </div>
+      </nav>
+
+      <main id="app-shell">
+        <section class="step" data-step="prep" data-title="Prep">
+          <header>
+            <p class="label">Exercise 1 of 4</p>
+            <h1>Fix Prep</h1>
+            <p class="lede">Three of four modes pass, and only zero=1, negate=1 comes out wrong.</p>
+          </header>
+          <article class="brief">
+            <p><code>Prep(a, zero, negate)</code> runs before the adder on both <code>x</code> and <code>y</code>. The order of operations matters: zero first, then negate, so turning both bits on flips zero into sixteen ones (<code>-1</code>). Right now the two steps are reversed.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Zero <code>a</code> first with <code>zeroed = Mux16(a, 0, zero)</code>, then negate <code>zeroed</code> with <code>Mux16(zeroed, Not16(zeroed), negate)</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_prep_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">all four control modes for a = 5</span>
+              </div>
+              <marimo-cell name="lab_prep_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">loaded with a = 5, zero = 1, negate = 1</span>
+            </div>
+            <marimo-cell name="lab_prep_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <span></span>
+            <a class="nav-btn next" href="#/flags">
+              Next: IsZero16
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="flags" data-title="IsZero16" hidden>
+          <header>
+            <p class="label">Exercise 2 of 4</p>
+            <h1>Fix IsZero16</h1>
+            <p class="lede">The zero flag currently reports 0 when the input is zero and 1 when it is not.</p>
+          </header>
+          <article class="brief">
+            <p><code>IsZero16(a)</code> drives the ALU's <code>zr</code> flag: it should return 1 only when all sixteen bits of <code>a</code> are 0. Right now it combines both halves with <code>Or8Way</code> and <code>Or</code>, which detects whether any bit is 1, the exact opposite.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Wrap the result in <code>Not(...)</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_zero_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">zero vs. nonzero 16-bit inputs</span>
+              </div>
+              <marimo-cell name="lab_zero_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">type a 16-bit value for a</span>
+            </div>
+            <marimo-cell name="lab_zero_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/prep">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              Prep
+            </a>
+            <a class="nav-btn next" href="#/alu">
+              Next: Fix ALU
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="alu" data-title="Fix ALU" hidden>
+          <header>
+            <p class="label">Exercise 3 of 4</p>
+            <h1>Fix the ALU</h1>
+            <p class="lede">Every addition and bitwise operation is swapped because the f selector is wired backwards.</p>
+          </header>
+          <article class="brief">
+            <p>When <code>f = 1</code>, the ALU should compute <code>a + b</code> (<code>Add16</code>); when <code>f = 0</code>, it should compute <code>a &amp; b</code> (<code>And16</code>). Fix the <code>Mux16</code> line below so all eight operations pass.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>In <code>Mux16(first, second, sel)</code>, <code>sel = 0</code> picks the first input and <code>sel = 1</code> picks the second. Put <code>And16(a, b)</code> first and <code>Add16(a, b)</code> second.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_alu_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">8 operations on x = 7, y = 3</span>
+              </div>
+              <marimo-cell name="lab_alu_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">loaded with x = 7, y = 3, f = 1 · double-click Prep or Add16 to look inside</span>
+            </div>
+            <marimo-cell name="lab_alu_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/flags">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              IsZero16
+            </a>
+            <a class="nav-btn next" href="#/try-it">
+              Next: ALU playground
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="try-it" data-title="ALU playground" hidden>
+          <header>
+            <p class="label">Exercise 4 of 4</p>
+            <h1>Explore all 18 operations</h1>
+            <p class="lede">Pick an operation and two numbers, then flip individual control bits inside the schematic.</p>
+          </header>
+          <article class="brief">
+            <p>There is no subtractor and no <code>Or16</code> inside the ALU. Because <code>!a = -a - 1</code> in two's complement, flipping inputs and outputs around <code>Add16</code> and <code>And16</code> produces <code>x - y</code>, <code>x + 1</code>, <code>-x</code>, and <code>x | y</code>.</p>
+          </article>
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Controls</span>
+                <span class="muted">pick an operation and values for x and y</span>
+              </div>
+              <marimo-cell name="cell-18"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Output and flags</span>
+                <span class="muted">16-bit pattern, signed value, zr, and ng</span>
+              </div>
+              <marimo-cell name="cell-19"></marimo-cell>
+            </div>
+            <div class="panel scope">
+              <div class="panel-title">
+                <span>Interactive ALU schematic</span>
+                <span class="muted">click control bits to flip · double-click Prep or Add16 to look inside</span>
+              </div>
+              <marimo-cell name="cell-20"></marimo-cell>
+            </div>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/alu">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              Fix ALU
+            </a>
+            <a class="nav-btn next" href="#/prep">
+              Back to exercise 1
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./lesson.js"></script>
+  </body>
+</html>
