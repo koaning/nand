@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_book  # noqa: E402
 import launch_course  # noqa: E402
-from nand.levels import Saved  # noqa: E402
+from nand.levels import Editor, Saved  # noqa: E402
 
 PASSWORD = "correct-horse-9"
 
@@ -72,7 +72,7 @@ SINGLE_PAGE = f"""<!doctype html>
 </head>
 <body>
   <div id="app-shell">
-    <section id="contents-view" class="contents">
+    <section id="contents-view" class="book-contents">
       <p class="label">A book you play</p>
       <h1>From Nand to a computer</h1>
       <p class="lede">You start with one tiny part. {build_book.KEPT}</p>
@@ -862,6 +862,301 @@ def test_parts_glossary_modal_in_browser(browser, tmp_path):
         tabs_first = page.locator(".glossary-tabs .glossary-tab").all_text_contents()
         assert tabs_first == ["Nand", "DFF", "Not", "And", "Or", "Xor", "Mux", "DMux", "Mux16", "Inc16"]
         assert "BitRegister" not in tabs_first and "Register" not in tabs_first
+        ctx.close()
+    finally:
+        server.shutdown()
+
+
+def test_book_css_and_account_do_not_collide_with_studio_contents(browser, tmp_path):
+    """book.css (.book-contents) and account.js must not style or target Studio's .contents wrappers."""
+    folder = tmp_path / "site"
+    folder.mkdir()
+    (folder / "book.css").write_bytes((ROOT / "book" / "studio" / "gates" / "play" / "book.css").read_bytes())
+    (folder / "account.js").write_bytes((ROOT / "course" / "account.js").read_bytes())
+    (folder / "index.html").write_text(f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <style>
+      /* Mirror Marimo Studio runtime.css loading/stale dim and Tailwind .contents */
+      .contents {{ display: contents; }}
+      :where(marimo-cell, marimo-output)[data-state="loading"] > [data-marimo-cell-output],
+      :where(marimo-cell, marimo-output)[data-state="stale"] > [data-marimo-cell-output] {{ opacity: 0.68; }}
+      .cm-tooltip-autocomplete ul {{ list-style: none; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.4; }}
+      .cm-tooltip-autocomplete ul li {{ padding: 3px 8px; display: flex; align-items: center; gap: 6px; }}
+    </style>
+    <link rel="stylesheet" href="./book.css">
+  </head>
+  <body>
+    <div id="app-shell">
+      <div class="unseen"><div class="contents"></div></div>
+      <section id="contents-view" class="book-contents">
+        <p class="label">A book you play</p>
+        <h1>From Nand to a computer</h1>
+        <p class="lede">You start with one tiny part.</p>
+        <ol>
+{build_book.row(1, "gates", "Gates", "Four gates", True)}
+        </ol>
+      </section>
+      <div id="chapter-view" class="layout">
+        <main id="chapter-main">
+          <div class="panel">
+            <marimo-cell data-state="loading">
+              <div data-marimo-cell-output><table><tr><td>0</td></tr></table></div>
+            </marimo-cell>
+            <marimo-cell data-state="stale">
+              <div data-marimo-cell-output><table><tr><td>1</td></tr></table></div>
+            </marimo-cell>
+            <div class="not-prose contents">
+              <div class="widget-root">
+                <div class="cm-tooltip cm-tooltip-autocomplete">
+                  <ul>
+                    <li aria-selected="true">
+                      <div class="cm-completionIcon"></div>
+                      <span class="cm-completionLabel"><span class="cm-completionMatchedText">Nan</span>d</span>
+                      <span class="cm-completionDetail">(a, b)</span>
+                    </li>
+                    <li>
+                      <div class="cm-completionIcon"></div>
+                      <span class="cm-completionLabel">Not</span>
+                      <span class="cm-completionDetail">(a)</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <p class="error">name 'Nan' is not defined</p>
+          </div>
+          <div class="panel scope">
+            <marimo-cell></marimo-cell>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="./account.js" defer></script>
+  </body>
+</html>""")
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    try:
+        ctx = browser.new_context(viewport={"width": 1280, "height": 860})
+        page = ctx.new_page()
+        page.goto(base)
+        page.wait_for_selector("#contents-view > .acct button")
+
+        info = page.evaluate("""() => {
+            const lis = [...document.querySelectorAll('.cm-tooltip-autocomplete > ul > li')];
+            const first = lis[0];
+            const second = lis[1];
+            const icon = first.querySelector('.cm-completionIcon');
+            const label = first.querySelector('.cm-completionLabel');
+            const detail = first.querySelector('.cm-completionDetail');
+            const notProse = document.querySelector('.not-prose.contents');
+            const widgetRoot = notProse.firstElementChild;
+            const loadingOut = document.querySelector('.panel marimo-cell[data-state="loading"] > [data-marimo-cell-output]');
+            const staleOut = document.querySelector('.panel marimo-cell[data-state="stale"] > [data-marimo-cell-output]');
+            const contents = document.querySelector('#contents-view');
+            const rowLink = contents.querySelector('ol > li > a');
+            const err = document.querySelector('.error');
+            const scopeCell = document.querySelector('.scope marimo-cell');
+            return {
+                liHeights: lis.map(el => el.getBoundingClientRect().height),
+                secondBoxShadow: getComputedStyle(second).boxShadow,
+                parts: [icon, label, detail].map(el => ({
+                    display: getComputedStyle(el).display,
+                    padding: getComputedStyle(el).padding,
+                })),
+                widgetRootAnim: getComputedStyle(widgetRoot).animationName,
+                notProsePosition: getComputedStyle(notProse).position,
+                loadingOpacity: getComputedStyle(loadingOut).opacity,
+                staleOpacity: getComputedStyle(staleOut).opacity,
+                errorAnim: getComputedStyle(err).animationName,
+                scopeMinHeight: parseFloat(getComputedStyle(scopeCell).minHeight),
+                contentsDisplay: getComputedStyle(contents).display,
+                contentsPosition: getComputedStyle(contents).position,
+                rowLinkDisplay: getComputedStyle(rowLink).display,
+                rowLinkPadding: getComputedStyle(rowLink).padding,
+                acctInContents: !!contents.querySelector(':scope > .acct'),
+                acctInUnseen: !!document.querySelector('.unseen .acct'),
+            };
+        }""")
+
+        for part in info["parts"]:
+            assert part["display"] != "grid"
+            assert "14px" not in part["padding"] and "18px" not in part["padding"]
+        assert all(h < 40 for h in info["liHeights"]), info["liHeights"]
+        assert info["secondBoxShadow"] == "none"
+        assert info["widgetRootAnim"] != "contents-enter"
+        assert info["notProsePosition"] != "relative"
+        assert info["loadingOpacity"] == "1"
+        assert info["staleOpacity"] == "1"
+        assert info["errorAnim"] == "none"
+        assert info["scopeMinHeight"] >= 112
+        assert info["contentsDisplay"] == "block"
+        assert info["contentsPosition"] == "relative"
+        assert info["rowLinkDisplay"] == "grid"
+        assert info["rowLinkPadding"] == "14px 18px"
+        assert info["acctInContents"] is True
+        assert info["acctInUnseen"] is False
+        ctx.close()
+    finally:
+        server.shutdown()
+
+
+def test_in_flight_initial_pull_does_not_clobber_newer_local_edits(browser, tmp_path):
+    """If nand-book:kept fires while initial pull() is still in flight, pull() must not
+    overwrite the chapter's newer local edits or emit changed: true for it."""
+    folder = tmp_path / "site"
+    folder.mkdir()
+    write_book(folder, BOOK)
+    build_book.add_accounts(folder)
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    try:
+        ctx = browser.new_context()
+        page = ctx.new_page()
+        page.add_init_script("""
+          if (!localStorage.getItem("nand-book:auth")) {
+            localStorage.setItem("nand-book:auth", JSON.stringify({ token: "old-tok", id: "u1", email: "reader@example.com" }));
+            localStorage.setItem("nand-book", JSON.stringify({ Not: "def Not(a): return ..." }));
+            localStorage.setItem("nand-book:gates", JSON.stringify({ done: 0, of: 4, levels: ["Not", "And", "Or", "Xor"] }));
+          }
+          window.__pullInFlight = false;
+          window.__pushes = [];
+          const realFetch = window.fetch.bind(window);
+          const jsonResp = (data) => Promise.resolve(new Response(JSON.stringify(data), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }));
+          window.fetch = (url, opts = {}) => {
+            const target = String(url);
+            if (target.includes("users/auth-refresh")) {
+              return jsonResp({ token: "fresh-tok", record: { id: "u1", email: "reader@example.com" } });
+            }
+            if (target.includes("progress/records?perPage=200")) {
+              window.__pullInFlight = true;
+              return new Promise((resolve) => {
+                window.__releasePull = () => resolve(new Response(JSON.stringify({
+                  items: [{
+                    id: "rec-gates",
+                    chapter: "gates",
+                    data: {
+                      done: 0,
+                      of: 4,
+                      levels: ["Not", "And", "Or", "Xor"],
+                      sources: { Not: "def Not(a): return ...  # stale server copy" },
+                    },
+                  }],
+                }), { status: 200, headers: { "Content-Type": "application/json" } }));
+              });
+            }
+            if (target.includes("progress/records/rec-gates") && opts.method === "PATCH") {
+              window.__pushes.push(JSON.parse(opts.body));
+              return jsonResp({ id: "rec-gates" });
+            }
+            return realFetch(url, opts);
+          };
+        """)
+
+        page.goto(f"{base}/#/gates")
+        page.wait_for_function("() => window.__pullInFlight === true")
+
+        # Reader types a newer solution while initial pull() is still in flight
+        newer = "def Not(a):\n    return Nand(a, a)  # newer local edit\n"
+        page.evaluate("src => attempt({ Not: src }, 1)", newer)
+        assert stored(page, "nand-book:unsent") == {"gates": True}
+
+        # Now let the stale server pull response resolve
+        page.evaluate("() => window.__releasePull()")
+        page.wait_for_function("() => window.pulledEvents.length > 0")
+        page.wait_for_function("() => window.__pushes.length > 0")
+        page.wait_for_function("() => !JSON.parse(localStorage.getItem('nand-book:unsent') || '{}').gates")
+
+        assert page.evaluate("() => window.pulledEvents") == [{"changed": False}]
+        assert stored(page, "nand-book") == {"Not": newer}
+        assert page.evaluate("() => window.__pushes[0].data.sources") == {"Not": newer}
+        ctx.close()
+    finally:
+        server.shutdown()
+
+
+def test_editor_suppresses_autocomplete_in_comments_and_strings(browser, tmp_path):
+    """Editor._esm suppresses automatic completion in Python comments and strings, while offering parts in code."""
+    folder = tmp_path / "site"
+    folder.mkdir()
+    (folder / "index.html").write_text("<!doctype html><html><body><div id='ed'></div></body></html>")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    try:
+        ctx = browser.new_context(viewport={"width": 900, "height": 600})
+        page = ctx.new_page()
+        page.goto(base)
+        mounted = page.evaluate("""async (esm) => {
+          try {
+            const url = URL.createObjectURL(new Blob([esm], { type: "text/javascript" }));
+            const mod = (await import(url)).default;
+            URL.revokeObjectURL(url);
+            const state = {
+              code: "from parts import Nand, Not\\n\\ndef And(a: Bit, b: Bit) -> Bit:\\n    ",
+              parts: { Nand: ["a", "b"], Not: ["a"] },
+            };
+            const model = {
+              get: (k) => state[k],
+              set: (k, v) => { state[k] = v; },
+              save_changes: () => {},
+            };
+            window.__cleanupEditor = mod.render({ model, el: document.getElementById("ed") });
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, error: String(err) };
+          }
+        }""", Editor._esm)
+        if not mounted["ok"]:
+            ctx.close()
+            missing(f"could not load CodeMirror from esm.sh: {mounted['error']}")
+
+        cm = page.locator(".cm-content")
+        tooltip = page.locator(".cm-tooltip-autocomplete")
+
+        def reset_body():
+            cm.click()
+            page.keyboard.press("Control+a")
+            page.keyboard.press("Backspace")
+            page.keyboard.insert_text("from parts import Nand, Not\n\ndef And(a: Bit, b: Bit) -> Bit:\n    ")
+
+        # 1. Comment: typing "# Nand" must not open autocomplete
+        reset_body()
+        page.keyboard.type("# Nand", delay=40)
+        page.wait_for_timeout(350)
+        assert not tooltip.is_visible()
+
+        # 2. String literal: typing '"Nand' must not open autocomplete
+        reset_body()
+        page.keyboard.type('note = "Nand', delay=40)
+        page.wait_for_timeout(350)
+        assert not tooltip.is_visible()
+
+        # 3. Normal code: typing "return Nan" must open autocomplete offering Nand
+        reset_body()
+        page.keyboard.type("return Nan", delay=40)
+        tooltip.wait_for(state="visible", timeout=5000)
+        assert "Nand" in tooltip.text_content()
+
+        page.evaluate("() => window.__cleanupEditor && window.__cleanupEditor()")
         ctx.close()
     finally:
         server.shutdown()

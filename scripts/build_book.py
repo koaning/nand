@@ -105,7 +105,7 @@ PAGE = """<!doctype html>
     <div id="app-shell">
       <div hidden>{progress_spans}</div>
       <div class="unseen"><marimo-cell name="save_slot" data-skeleton="none"></marimo-cell></div>
-      <section id="contents-view" class="contents">
+      <section id="contents-view" class="book-contents">
         <p class="label">A book you play</p>
         <h1>From Nand to a computer</h1>
         <p class="lede">You start with one tiny part. Level by level you build everything else, until you have a computer that runs your own programs. {kept}</p>

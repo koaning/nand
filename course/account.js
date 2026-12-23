@@ -98,15 +98,19 @@
     }
   })();
 
-  window.addEventListener("nand-book:kept", (event) => synced.then(() => push(event.detail.chapter)));
+  window.addEventListener("nand-book:kept", (event) => {
+    const name = event.detail.chapter;
+    if (auth) write(DIRTY, { ...read(DIRTY), [name]: true });
+    synced.then(() => push(name));
+  });
 
   // ---- the sign-in corner, mounted on the contents screen ----
-  const host = document.querySelector(".contents") || document.querySelector("main");
+  const host = document.querySelector("#contents-view") || document.querySelector(".book-contents") || document.querySelector("main");
   if (!host) return;
 
   const style = document.createElement("style");
   style.textContent = `
-    .contents, main { position: relative; }
+    #contents-view, .book-contents, main { position: relative; }
     .acct { position: absolute; top: 24px; right: 24px; display: flex; align-items: center; gap: 12px; font: 500 11px var(--mono); letter-spacing: .04em; color: var(--n400); }
     .acct button, .acct-form button { font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--n700); background: #fff; border: 0; border-radius: 8px; padding: 7px 11px; cursor: pointer;
       box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .04); transition: transform .12s var(--ease-out), background-color .15s ease, box-shadow .15s ease; }
