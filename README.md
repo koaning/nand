@@ -28,7 +28,7 @@ The main entry point is the interactive book in `book/`, built with Marimo Studi
 src/nand/  (circuit simulator + interactive widgets)
   ├── book/ + book/studio/            Interactive book in Marimo Studio (main entry point, 4 of 9 chapters)
   │     └── course/                   Same Studio book + student accounts and a teacher dashboard
-  └── 01_gates.py ... 09_display.py   9 exploratory marimo notebooks (full syllabus, plain notebook UI)
+  └── 01_gates.py ... 09_display.py   9 exploratory notebooks (01-03 have Studio views; 04-09 in flight)
 ```
 
 ### 1. The interactive book (`book/` and `book/studio/`)
@@ -52,18 +52,22 @@ The course is the exact same Studio book, plus accounts. It adds one script (`co
 
 These notebooks came first and cover the full nine-chapter syllabus, including the later topics (instructions, CPU, assembler, stack language, and seven-segment display) that do not have chapters in `book/` yet.
 
-Each notebook already has working chip definitions alongside prose, checks, and live widgets to click around in. They are useful for lectures, demos, or looking ahead, and they are a separate track from `book/` (the book build does not read them). Four of them (`01_gates.py`, `02_mux_and_buses.py`, `03_alu.py`, and `09_display.py`) also have their own Marimo Studio views under `studio/` that arrange their widgets into step-by-step lessons.
+Each notebook already has working chip definitions alongside prose, checks, and live widgets to click around in. They are useful for lectures, demos, or looking ahead, and they are a separate track from `book/` (the book build does not read them).
+
+The first three notebooks (`01_gates.py`, `02_mux_and_buses.py`, and `03_alu.py`) have their own Marimo Studio views under `studio/` with interactive "fix the bug" exercises (an editable wiring box, live unit tests, and a live circuit diagram below).
+
+> **Note:** The remaining notebooks (`04_memory.py` through `09_display.py`) are still in flight. They run as standard marimo notebooks today, and do not have Studio views yet.
 
 ## Try it locally
 
-You need [uv](https://docs.astral.sh/uv/) installed. `marimo-studio` is already part of the project environment, so opening a chapter in `book/` or any of the Studio-enabled notebooks launches its custom Studio view directly:
+You need [uv](https://docs.astral.sh/uv/) installed. `marimo-studio` is already part of the project environment, so opening a chapter in `book/` or any of the first three notebooks launches its custom Studio view directly:
 
 ```sh
 uv run marimo edit book/gates.py
 uv run marimo edit 01_gates.py
 ```
 
-You can open the other Studio book chapters (`book/mux.py`, `book/alu.py`, `book/memory.py`) or Studio notebooks (`02_mux_and_buses.py`, `03_alu.py`, `09_display.py`) the same way, or run `uv run marimo edit` to browse all nine exploratory notebooks.
+You can open the other Studio book chapters (`book/mux.py`, `book/alu.py`, `book/memory.py`) or Studio notebooks (`02_mux_and_buses.py`, `03_alu.py`) the same way, or run `uv run marimo edit` to browse all nine exploratory notebooks.
 
 If you do not have Rust (`cargo`) installed on your machine, add `--no-group native` to run on the pure-Python simulator instead:
 
