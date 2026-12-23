@@ -46,7 +46,7 @@ class Editor(anywidget.AnyWidget):
     _esm = """
     import { EditorView, basicSetup } from "https://esm.sh/codemirror@6.0.1";
     import { pythonLanguage } from "https://esm.sh/@codemirror/lang-python@6.1.6";
-    import { LanguageSupport, indentUnit } from "https://esm.sh/@codemirror/language@6";
+    import { LanguageSupport, indentUnit, syntaxTree } from "https://esm.sh/@codemirror/language@6";
     import { keymap } from "https://esm.sh/@codemirror/view@6";
     import { indentWithTab } from "https://esm.sh/@codemirror/commands@6";
 
@@ -61,6 +61,10 @@ class Editor(anywidget.AnyWidget):
           },
         }));
         const parts = (context) => {
+          if (!context.explicit) {
+            const name = syntaxTree(context.state).resolveInner(context.pos, -1).name;
+            if (name === "Comment" || name === "String" || name === "FormatString") return null;
+          }
           const word = context.matchBefore(/\\w+/);
           if (!word && !context.explicit) return null;
           return { from: word ? word.from : context.pos, options, validFor: /^\\w*$/ };

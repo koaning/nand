@@ -444,3 +444,9 @@ def test_earlier_chapters_do_not_import_wire(name):
         import_header = level.starter(parts).split("\n\ndef ")[0]
         assert "Wire" not in import_header
         parts.append(getattr(gates, level.name))
+
+
+def test_editor_esm_checks_syntax_tree_for_comments_and_strings():
+    assert "syntaxTree" in Editor._esm
+    assert '"Comment"' in Editor._esm
+    assert '"String"' in Editor._esm
