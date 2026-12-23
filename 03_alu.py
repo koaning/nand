@@ -1,3 +1,15 @@
+# /// script
+# requires-python = ">=3.10,<3.15"
+#
+# [tool.marimo-studio]
+# default = "play"
+#
+# [tool.marimo-studio.cells]
+# cell-18 = {ref = "cell:v1:cdb71afcd0eae8bb5e830c73495eec89b1f30f7ec3b2e155af1acbbae9ec7d0d:cdb71afcd0eae8bb5e830c73495eec89b1f30f7ec3b2e155af1acbbae9ec7d0d:0"}
+# cell-19 = {ref = "cell:v1:17bd052ce33c8b6436e720b9c710cdd7a1e0cbb9669580c6330902bab8710925:387c972095de18609fa2adc40d653122337bc071fe5ed7c91a22913b7e9eb058:0"}
+# cell-20 = {ref = "cell:v1:1f7054e9d8326c3d88effbe4de4c2947f3facf637c775f84fb632c21cc99f706:1f7054e9d8326c3d88effbe4de4c2947f3facf637c775f84fb632c21cc99f706:0"}
+# ///
+
 import marimo
 
 __generated_with = "0.26.1"
@@ -360,6 +372,181 @@ def _(ALU, IsZero16, OPS, Prep, control, random):
                 assert got.zr == (want == 0), name
                 assert got.ng == want >> 15, name
 
+    return
+
+
+@app.cell(hide_code=True)
+def _(OPS, mo):
+    from html import escape
+    from nand.levels import Editor, Level
+
+    def show_attempt(attempt):
+        items = []
+        if attempt.error:
+            items.append(mo.Html(f"<pre class='lab-err'>{escape(attempt.error)}</pre>"))
+        elif attempt.solved:
+            items.append(
+                mo.Html(f"<p class='lab-status ok'>All {len(attempt.rows)} tests pass · {attempt.nands} Nand</p>")
+            )
+        else:
+            items.append(
+                mo.Html(
+                    f"<p class='lab-status bad'>{attempt.right} / {len(attempt.rows)} tests pass · {attempt.nands} Nand</p>"
+                )
+            )
+        items.append(attempt)
+        return mo.vstack(items, gap=0.4)
+
+    _alu_names = ["x+y", "x-y", "y-x", "x+1", "-x", "x&y", "x|y", "0"]
+    _alu_cases = [(7, 3, *(int(b) for b in OPS[name][0])) for name in _alu_names]
+
+    def _alu_want(x, y, zx, nx, zy, ny, f, no):
+        a = 0 if zx else x
+        a = (~a & 0xFFFF) if nx else a
+        b = 0 if zy else y
+        b = (~b & 0xFFFF) if ny else b
+        r = ((a + b) if f else (a & b)) & 0xFFFF
+        out = (~r & 0xFFFF) if no else r
+        return {"out": out, "zr": int(out == 0), "ng": out >> 15}
+
+    LAB_LEVELS = {
+        "Prep": Level(
+            "Prep",
+            ["a", "zero", "negate"],
+            lambda a, zero, negate: (~(0 if zero else a) & 0xFFFF) if negate else (0 if zero else a),
+            widths={"a": 16, "out": 16},
+            cases=[(5, 0, 0), (5, 1, 0), (5, 0, 1), (5, 1, 1)],
+            numbers="signed",
+            best=272,
+        ),
+        "IsZero16": Level(
+            "IsZero16",
+            ["a"],
+            lambda a: int(a == 0),
+            widths={"a": 16},
+            cases=[0, 1, 16, 0x8000, 0xFFFF],
+            numbers="dec",
+            best=46,
+        ),
+        "ALU": Level(
+            "ALU",
+            ["x", "y", "zx", "nx", "zy", "ny", "f", "no"],
+            _alu_want,
+            outputs=["out", "zr", "ng"],
+            widths={"x": 16, "y": 16, "out": 16},
+            cases=_alu_cases,
+            notes=_alu_names,
+            numbers="signed",
+            best=1198,
+        ),
+    }
+    return Editor, LAB_LEVELS, show_attempt
+
+
+@app.cell(hide_code=True)
+def lab_prep_editor(Editor, Mux16, Not16, mo):
+    _buggy = """\
+from parts import Mux16, Not16
+
+def Prep(
+    a: Bus[16], zero: Bit, negate: Bit
+) -> Bus[16]:
+    flipped = Mux16(a, Not16(a), negate)
+    return Mux16(flipped, 0, zero)
+"""
+    prep_editor = mo.ui.anywidget(Editor(_buggy, parts=[Mux16, Not16]))
+    prep_editor
+    return (prep_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_prep_result(LAB_LEVELS, Mux16, Not16, prep_editor, show_attempt):
+    prep_try = LAB_LEVELS["Prep"].attempt(
+        prep_editor.value["code"], {"Mux16": Mux16, "Not16": Not16}
+    )
+    show_attempt(prep_try)
+    return (prep_try,)
+
+
+@app.cell(hide_code=True)
+def lab_prep_chip(ChipView, LAB_LEVELS, mo, prep_try):
+    mo.ui.anywidget(
+        ChipView(prep_try.chip, values={"a": 5, "zero": 1, "negate": 1}, table=False, plain=True)
+    ) if prep_try.chip else mo.Html(LAB_LEVELS["Prep"].blank())
+    return
+
+
+@app.cell(hide_code=True)
+def lab_zero_editor(Editor, Not, Or, Or8Way, mo):
+    _buggy = """\
+from parts import Not, Or, Or8Way
+
+def IsZero16(a: Bus[16]) -> Bit:
+    return Or(Or8Way(a[:8]), Or8Way(a[8:]))
+"""
+    zero_editor = mo.ui.anywidget(Editor(_buggy, parts=[Not, Or, Or8Way]))
+    zero_editor
+    return (zero_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_zero_result(LAB_LEVELS, Not, Or, Or8Way, show_attempt, zero_editor):
+    zero_try = LAB_LEVELS["IsZero16"].attempt(
+        zero_editor.value["code"], {"Not": Not, "Or": Or, "Or8Way": Or8Way}
+    )
+    show_attempt(zero_try)
+    return (zero_try,)
+
+
+@app.cell(hide_code=True)
+def lab_zero_chip(ChipView, LAB_LEVELS, mo, zero_try):
+    mo.ui.anywidget(ChipView(zero_try.chip, table=False, plain=True)) if zero_try.chip else mo.Html(
+        LAB_LEVELS["IsZero16"].blank()
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def lab_alu_editor(Add16, And16, Editor, IsZero16, Mux16, Not16, Prep, mo):
+    _buggy = """\
+from parts import Add16, And16, IsZero16, Mux16, Not16, Prep
+
+def ALU(
+    x: Bus[16], y: Bus[16], zx: Bit, nx: Bit, zy: Bit, ny: Bit, f: Bit, no: Bit
+) -> {"out": Bus[16], "zr": Bit, "ng": Bit}:
+    a = Prep(x, zx, nx)
+    b = Prep(y, zy, ny)
+    result = Mux16(Add16(a, b), And16(a, b), f)
+    out = Mux16(result, Not16(result), no)
+    return {"out": out, "zr": IsZero16(out), "ng": out[15]}
+"""
+    alu_editor = mo.ui.anywidget(Editor(_buggy, parts=[Prep, And16, Add16, Mux16, Not16, IsZero16]))
+    alu_editor
+    return (alu_editor,)
+
+
+@app.cell(hide_code=True)
+def lab_alu_result(Add16, And16, IsZero16, LAB_LEVELS, Mux16, Not16, Prep, alu_editor, show_attempt):
+    alu_try = LAB_LEVELS["ALU"].attempt(
+        alu_editor.value["code"],
+        {
+            "Prep": Prep,
+            "And16": And16,
+            "Add16": Add16,
+            "Mux16": Mux16,
+            "Not16": Not16,
+            "IsZero16": IsZero16,
+        },
+    )
+    show_attempt(alu_try)
+    return (alu_try,)
+
+
+@app.cell(hide_code=True)
+def lab_alu_chip(ChipView, LAB_LEVELS, alu_try, mo):
+    mo.ui.anywidget(
+        ChipView(alu_try.chip, values={"x": 7, "y": 3, "f": 1}, table=False, plain=True)
+    ) if alu_try.chip else mo.Html(LAB_LEVELS["ALU"].blank())
     return
 
 

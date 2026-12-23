@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gates</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./lesson.css">
+  </head>
+  <body data-title="Gates">
+    <div class="layout">
+      <nav class="rail" aria-label="Lesson sections">
+        <p class="rail-title">
+          Gates
+          <span>Notebook 01 · Fix the bug</span>
+        </p>
+        <p class="label">Exercises</p>
+        <ol id="step-list"></ol>
+        <div class="tally">
+          <p id="tally-text"></p>
+          <div class="bar"><i id="bar-fill"></i></div>
+        </div>
+      </nav>
+
+      <main id="app-shell">
+        <section class="step" data-step="xor" data-title="Xor">
+          <header>
+            <p class="label">Exercise 1 of 2</p>
+            <h1>Fix Xor</h1>
+            <p class="lede">Spot the typo in the wiring, make all four rows pass, and watch the circuit re-wire below.</p>
+          </header>
+          <article class="brief">
+            <p><code>Xor(a, b)</code> should output 1 when <code>a</code> and <code>b</code> differ, and 0 when they match. The starter wiring below compiles into a real circuit, so you can click the failing inputs in the diagram to trace where the wrong signal comes from.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Look at the second <code>And(...)</code>: it checks <code>a</code> and <code>b</code> instead of <code>Not(a)</code> and <code>b</code>. Once it passes, see if you can shrink it to 6 Nands with <code>And(Or(a, b), Nand(a, b))</code>, or even 4 Nands.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_xor_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">Xor truth table</span>
+              </div>
+              <marimo-cell name="lab_xor_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">click inputs to flip · double-click a blue part to look inside</span>
+            </div>
+            <marimo-cell name="lab_xor_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <span></span>
+            <a class="nav-btn next" href="#/full-adder">
+              Next: FullAdder
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="full-adder" data-title="FullAdder" hidden>
+          <header>
+            <p class="label">Exercise 2 of 2</p>
+            <h1>Fix FullAdder</h1>
+            <p class="lede">Two HalfAdders add three bits, but one carry wire was left disconnected.</p>
+          </header>
+          <article class="brief">
+            <p><code>FullAdder(a, b, c)</code> adds three bits into <code>sum</code> and <code>carry</code>. Right now <code>sum</code> passes every row, while <code>carry</code> fails on <code>(1, 1, 0)</code> and <code>(1, 1, 1)</code>. Look at the circuit below to see which pin on the first <code>HalfAdder</code> is going nowhere.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>A carry out happens if either <code>h1.carry</code> or <code>h2.carry</code> is 1: combine them with <code>Or(h1.carry, h2.carry)</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_fa_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">FullAdder truth table</span>
+              </div>
+              <marimo-cell name="lab_fa_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">click inputs to flip · double-click HalfAdder to look inside</span>
+            </div>
+            <marimo-cell name="lab_fa_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/xor">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              Xor
+            </a>
+            <a class="nav-btn next" href="#/xor">
+              Back to exercise 1
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./lesson.js"></script>
+  </body>
+</html>

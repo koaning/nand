@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mux and buses</title>
+    <link rel="stylesheet" href="./fonts.css">
+    <link rel="stylesheet" href="./lesson.css">
+  </head>
+  <body data-title="Mux and buses">
+    <div class="layout">
+      <nav class="rail" aria-label="Lesson sections">
+        <p class="rail-title">
+          Mux and buses
+          <span>Notebook 02 · Fix the bug</span>
+        </p>
+        <p class="label">Exercises</p>
+        <ol id="step-list"></ol>
+        <div class="tally">
+          <p id="tally-text"></p>
+          <div class="bar"><i id="bar-fill"></i></div>
+        </div>
+      </nav>
+
+      <main id="app-shell">
+        <section class="step" data-step="mux" data-title="Mux">
+          <header>
+            <p class="label">Exercise 1 of 3</p>
+            <h1>Fix Mux</h1>
+            <p class="lede">A multiplexer picks between two inputs, but the selector wire is backwards.</p>
+          </header>
+          <article class="brief">
+            <p><code>Mux(a, b, sel)</code> should return <code>a</code> when <code>sel</code> is 0 and <code>b</code> when <code>sel</code> is 1. Click <code>sel</code> in the circuit below to see which branch is currently lighting up.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Swap <code>sel</code> and <code>Not(sel)</code>: <code>a</code> should be gated with <code>Not(sel)</code> and <code>b</code> with <code>sel</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_mux_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">Mux truth table</span>
+              </div>
+              <marimo-cell name="lab_mux_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">click inputs to flip · double-click a blue part to look inside</span>
+            </div>
+            <marimo-cell name="lab_mux_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <span></span>
+            <a class="nav-btn next" href="#/or8way">
+              Next: Or8Way
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="or8way" data-title="Or8Way" hidden>
+          <header>
+            <p class="label">Exercise 2 of 3</p>
+            <h1>Fix Or8Way</h1>
+            <p class="lede">Five of six tests pass, and one wire on the 8-bit bus is never read.</p>
+          </header>
+          <article class="brief">
+            <p><code>Or8Way(a)</code> takes an 8-bit bus and outputs 1 if any of its eight bits is 1. Check the failing row in the unit test, then try typing <code>128</code> (<code>1000 0000</code>) into <code>a</code> in the circuit below.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Look at <code>high</code>: <code>Or(a[6], a[6])</code> reads bit 6 twice and ignores <code>a[7]</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_or8_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">8-bit bus cases</span>
+              </div>
+              <marimo-cell name="lab_or8_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">type a number for a (try 0, 1, 128)</span>
+            </div>
+            <marimo-cell name="lab_or8_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/mux">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              Mux
+            </a>
+            <a class="nav-btn next" href="#/adders">
+              Next: Add16
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+
+        <section class="step" data-step="adders" data-title="Add16" hidden>
+          <header>
+            <p class="label">Exercise 3 of 3</p>
+            <h1>Fix Add16</h1>
+            <p class="lede">Adding 2 + 1 works, but 1 + 1 returns 0 because carries never reach the next bit.</p>
+          </header>
+          <article class="brief">
+            <p><code>Add16(a, b)</code> chains a <code>HalfAdder</code> at bit 0 with fifteen <code>FullAdder</code>s up to bit 15. Any addition that produces a carry currently drops it. Fix the carry wire and watch all six decimal tests pass, including wrap-around at <code>65535 + 1 = 0</code>.</p>
+            <details class="hint">
+              <summary>Stuck? Show a hint</summary>
+              <p>Inside the loop, <code>FullAdder(x, y, 0)</code> hardcodes the incoming carry to <code>0</code> instead of passing <code>carry</code>.</p>
+            </details>
+          </article>
+          <div class="work">
+            <div class="panel">
+              <div class="panel-title">
+                <span>Your wiring</span>
+                <span class="muted">updates live as you edit</span>
+              </div>
+              <marimo-cell name="lab_add16_editor"></marimo-cell>
+            </div>
+            <div class="panel">
+              <div class="panel-title">
+                <span>Unit test</span>
+                <span class="muted">16-bit addition cases</span>
+              </div>
+              <marimo-cell name="lab_add16_result"></marimo-cell>
+            </div>
+          </div>
+          <div class="panel scope">
+            <div class="panel-title">
+              <span>Live circuit</span>
+              <span class="muted">type values for a and b · double-click any FullAdder to look inside</span>
+            </div>
+            <marimo-cell name="lab_add16_chip"></marimo-cell>
+          </div>
+          <footer class="step-foot">
+            <a class="nav-btn prev" href="#/or8way">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8h-9m4-4l-4 4 4 4"/></svg>
+              Or8Way
+            </a>
+            <a class="nav-btn next" href="#/mux">
+              Back to exercise 1
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9m-4-4l4 4-4 4"/></svg>
+            </a>
+          </footer>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./lesson.js"></script>
+  </body>
+</html>
