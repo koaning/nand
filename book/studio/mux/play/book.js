@@ -107,7 +107,8 @@ let closedNotified = true;
 
 function availableParts() {
   if (!activeChapter) return [];
-  return [...(activeChapter.before || "Nand").split(" ").filter(Boolean), ...activeChapter.names.slice(0, activeLevelIndex)];
+  const all = [...(activeChapter.before || "Nand").split(" ").filter(Boolean), ...activeChapter.names.slice(0, activeLevelIndex)];
+  return Object.keys(glossary).length ? all.filter((n) => Object.hasOwn(glossary, n)) : all;
 }
 
 function renderGlossary({ dispatch = false } = {}) {
@@ -329,8 +330,11 @@ function draw() {
     // every level is open from the start: earlier gates are always there to use
     const tray = section.querySelector(".parts");
     if (!tray.children.length) {
+      const hasGlossary = Object.keys(glossary).length > 0;
       tray.innerHTML = [...(ch.before || "Nand").split(" ").filter(Boolean), ...ch.names.slice(0, i)]
-        .map((n) => `<button type="button" class="part-pill" data-part="${n}" title="Inspect ${n} in glossary">${n}</button>`)
+        .map((n) => (!hasGlossary || Object.hasOwn(glossary, n))
+          ? `<button type="button" class="part-pill" data-part="${n}" title="Inspect ${n} in glossary">${n}</button>`
+          : `<b>${n}</b>`)
         .join("");
     }
 

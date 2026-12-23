@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from nand import DFF, ChipView, Nand, gates
-from nand.levels import PART_NOTES, chip_signature, chip_usage, glossary_data
+from nand.core import Chip
+from nand.levels import PART_NOTES, Editor, chip_signature, chip_usage, glossary_data, part_name
 
 BOOK = Path(__file__).resolve().parent.parent / "book"
 
@@ -159,7 +160,7 @@ def chapter(name):
 @pytest.mark.parametrize("name", ["gates", "mux", "alu", "memory"])
 def test_every_level_solves(name):
     before, levels = chapter(name)
-    parts = {c.name: c for c in before}
+    parts = {part_name(c): c for c in before}
     for level in levels.values():
         start = level.attempt(level.starter(list(parts.values())), parts)
         assert not start.solved and start.error == "Replace the ... with your wiring.", (level.name, start.error)
@@ -179,7 +180,7 @@ def test_wrong_answers_are_marked():
 
 def test_sequential_grading_and_errors():
     before, levels = chapter("memory")
-    parts = {c.name: c for c in before}
+    parts = {part_name(c): c for c in before}
     bit_reg = levels["BitRegister"]
 
     # Combinational pass-through fails with partial ticks and marks wrong cells
@@ -340,20 +341,21 @@ def test_glossary_data_static_for_every_chapter(name):
     before, levels = chapter(name)
     earlier_levels = list(levels.keys())[:-1]
     chips, entries = glossary_data(before, levels=earlier_levels)
-    expected = [c.name for c in before] + earlier_levels
+    expected = [c.name for c in before if isinstance(c, Chip)] + earlier_levels
     assert list(chips.keys()) == expected
     assert list(entries.keys()) == expected
-    for part_name, meta in entries.items():
-        assert meta["name"] == part_name
-        assert meta["signature"] == chip_signature(chips[part_name])
-        assert meta["summary"] == PART_NOTES[part_name]
+    assert "Wire" not in entries
+    for entry_name, meta in entries.items():
+        assert meta["name"] == entry_name
+        assert meta["signature"] == chip_signature(chips[entry_name])
+        assert meta["summary"] == PART_NOTES[entry_name]
         assert meta["summary"] != ""
-        if chips[part_name].is_primitive:
+        if chips[entry_name].is_primitive:
             assert meta["origin"] == "primitive"
             assert meta["source"] == ""
         else:
             assert meta["origin"] == "reference"
-            assert f"def {part_name}(" in meta["source"]
+            assert f"def {entry_name}(" in meta["source"]
         assert isinstance(meta["nands"], int)
         assert isinstance(meta["dffs"], int)
 
@@ -376,13 +378,14 @@ def test_glossary_usage_and_saved_reconstruction():
     }
     bit_attempt = levels["BitRegister"].attempt(
         "from parts import DFF, Mux\n" + SOLUTIONS["BitRegister"],
-        {c.name: c for c in before},
+        {part_name(c): c for c in before},
     )
-    reg_attempt = levels["Register"].attempt(levels["Register"].starter(before), {c.name: c for c in before})
+    reg_attempt = levels["Register"].attempt(levels["Register"].starter(before), {part_name(c): c for c in before})
     chips, entries = glossary_data(before, attempts=(bit_attempt, reg_attempt), saved=valid_saved)
 
     assert entries["Nand"]["origin"] == "primitive"
     assert entries["DFF"]["origin"] == "primitive"
+    assert "Wire" not in entries
     assert entries["Not"]["origin"] == "yours"
     assert chips["Not"] is not gates.Not
     assert entries["DMux"]["origin"] == "yours"
@@ -404,6 +407,40 @@ def test_glossary_usage_and_saved_reconstruction():
         "Inc16": "def Inc16(a: Bus[16]) -> Bus[16]: return a\n",  # functionally wrong wide chip
     }
     _, fallback = glossary_data(before, attempts=(), saved=bad_saved)
-    for part_name in bad_saved:
-        assert fallback[part_name]["origin"] == "reference", part_name
-        assert f"def {part_name}(" in fallback[part_name]["source"]
+    for entry_name in bad_saved:
+        assert fallback[entry_name]["origin"] == "reference", entry_name
+        assert f"def {entry_name}(" in fallback[entry_name]["source"]
+
+
+def test_memory_starter_imports_wire():
+    before, levels = chapter("memory")
+    parts = {part_name(c): c for c in before}
+    bit_reg = levels["BitRegister"]
+
+    starter = bit_reg.starter(before)
+    import_header = starter.split("\n\ndef ")[0]
+    assert "Wire" in import_header
+    start = bit_reg.attempt(starter, parts)
+    assert not start.solved and start.error == "Replace the ... with your wiring."
+
+    # Explicit import of Wire from parts passes
+    explicit = bit_reg.attempt("from parts import DFF, Mux, Wire\n" + SOLUTIONS["BitRegister"], parts)
+    assert explicit.solved, (explicit.error, explicit.rows)
+
+    # Backward compatibility: previously saved solutions omitting Wire from imports still pass
+    compat = bit_reg.attempt("from parts import DFF, Mux\n" + SOLUTIONS["BitRegister"], parts)
+    assert compat.solved, (compat.error, compat.rows)
+
+    # Editor registers Wire with empty input pins for autocomplete
+    editor = Editor(parts=before)
+    assert editor.parts["Wire"] == []
+
+
+@pytest.mark.parametrize("name", ["gates", "mux", "alu"])
+def test_earlier_chapters_do_not_import_wire(name):
+    before, levels = chapter(name)
+    parts = list(before)
+    for level in levels.values():
+        import_header = level.starter(parts).split("\n\ndef ")[0]
+        assert "Wire" not in import_header
+        parts.append(getattr(gates, level.name))

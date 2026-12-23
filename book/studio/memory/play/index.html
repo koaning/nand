@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="./fonts.css">
     <link rel="stylesheet" href="./book.css">
   </head>
-  <body data-chapter="memory" data-before="Nand DFF Not And Or Xor Mux DMux Mux16 Inc16" data-unit="chips">
+  <body data-chapter="memory" data-before="Nand DFF Wire Not And Or Xor Mux DMux Mux16 Inc16" data-unit="chips">
     <div class="layout">
       <nav class="rail" aria-label="Levels">
         <a class="book" href="../">From Nand to a computer</a>
@@ -41,8 +41,8 @@ return out</pre></details>
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="bitregister_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16,
 )
 
 def BitRegister(x: Bit, load: Bit) -&gt; Bit:
@@ -123,8 +123,8 @@ def BitRegister(x: Bit, load: Bit) -&gt; Bit:
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="register_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister,
 )
 
 def Register(x: Bus[16], load: Bit) -&gt; Bus[16]:
@@ -210,8 +210,8 @@ return split(x, sel)</pre></details>
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="dmux8way_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register,
 )
 
 def DMux8Way(x: Bit, sel: Bus[3]) -&gt; Bus[8]:
@@ -292,8 +292,8 @@ def DMux8Way(x: Bit, sel: Bus[3]) -&gt; Bus[8]:
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="mux4way16_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register, DMux8Way,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register, DMux8Way,
 )
 
 def Mux4Way16(
@@ -376,8 +376,9 @@ def Mux4Way16(
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="mux8way16_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register, DMux8Way, Mux4Way16,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register, DMux8Way,
+    Mux4Way16,
 )
 
 def Mux8Way16(
@@ -460,9 +461,9 @@ def Mux8Way16(
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="ram8_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register, DMux8Way, Mux4Way16,
-    Mux8Way16,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register, DMux8Way,
+    Mux4Way16, Mux8Way16,
 )
 
 def RAM8(
@@ -547,9 +548,9 @@ return Mux8Way16(*rams, address[3:])</pre></details>
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="ram64_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register, DMux8Way, Mux4Way16,
-    Mux8Way16, RAM8,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register, DMux8Way,
+    Mux4Way16, Mux8Way16, RAM8,
 )
 
 def RAM64(
@@ -638,9 +639,9 @@ return out</pre></details>
             <div class="panel">
               <div class="panel-title"><span>Your wiring</span><span class="parts"></span></div>
               <marimo-cell name="pc_editor" data-skeleton="none"><div class='first'><pre class='code-wait'>from parts import (
-    Nand, DFF, Not, And, Or, Xor, Mux, DMux, Mux16,
-    Inc16, BitRegister, Register, DMux8Way, Mux4Way16,
-    Mux8Way16, RAM8, RAM64,
+    Nand, DFF, Wire, Not, And, Or, Xor, Mux, DMux,
+    Mux16, Inc16, BitRegister, Register, DMux8Way,
+    Mux4Way16, Mux8Way16, RAM8, RAM64,
 )
 
 def PC(

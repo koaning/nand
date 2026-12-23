@@ -27,6 +27,11 @@ import traitlets
 from .core import DFF, Bit, Bus, Chip, Nand, Wire, chip
 
 
+def part_name(part) -> str:
+    """Name of a level part (a Chip instance or a primitive class such as Wire)."""
+    return part.name if hasattr(part, "name") else part.__name__
+
+
 class Editor(anywidget.AnyWidget):
     """A small code editor that knows the parts of a level.
 
@@ -96,7 +101,11 @@ class Editor(anywidget.AnyWidget):
     parts = traitlets.Dict().tag(sync=True)
 
     def __init__(self, code="", parts=None, **kw):
-        super().__init__(code=code, parts={c.name: list(c.inputs) for c in parts or []}, **kw)
+        super().__init__(
+            code=code,
+            parts={part_name(c): list(getattr(c, "inputs", ())) for c in parts or []},
+            **kw,
+        )
 
 
 class Saved(anywidget.AnyWidget):
@@ -319,7 +328,7 @@ class Level:
     def starter(self, parts=()) -> str:
         """What the editor starts with. The import line is there to show which parts
         this level allows; `parts` is the module it names."""
-        head = _imports([c.name for c in parts]) if parts else ""
+        head = _imports([part_name(c) for c in parts]) if parts else ""
         args = [f"{n}: {self._type(n)}" for n in self.inputs]
         if len(self.outputs) == 1:
             returns, body = self._type(self.outputs[0]), "..."
@@ -675,6 +684,8 @@ def glossary_data(
     saved_map = saved if isinstance(saved, dict) else {}
 
     for c in before:
+        if not isinstance(c, Chip):
+            continue
         if c.is_primitive:
             chips[c.name] = c
             entries[c.name] = _glossary_entry(c, "primitive", "")

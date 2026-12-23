@@ -763,9 +763,10 @@ def test_every_chapter_page_has_glossary_markup_and_static_data():
         assert m, f"{name}: missing #glossary-data"
         data = json.loads(m.group(1))
         assert "Nand" in data and data["Nand"]["origin"] == "primitive"
-        before = re.search(r'data-before="([^"]+)"', html).group(1).split()
+        before = [n for n in re.search(r'data-before="([^"]+)"', html).group(1).split() if n != "Wire"]
         level_names = re.findall(r'<section class="level"[^>]*data-name="([^"]+)"', html)
         assert list(data.keys()) == before + level_names[:-1]
+        assert "Wire" not in data
 
 
 def test_parts_glossary_modal_in_browser(browser, tmp_path):
@@ -793,10 +794,12 @@ def test_parts_glossary_modal_in_browser(browser, tmp_path):
         page.goto(f"{base}/memory/#/dmux8way")
         page.wait_for_selector('section.level[data-level="dmux8way"]:not([hidden])')
 
-        # Sidebar button and clickable part pills exist
+        # Sidebar button and clickable part pills exist (Wire is shown as a plain pill, not a glossary entry)
         assert page.locator("#glossary-open").is_visible()
         dmux_pill = page.locator('section.level[data-level="dmux8way"] .part-pill[data-part="DMux"]')
         assert dmux_pill.is_visible()
+        assert page.locator('section.level[data-level="dmux8way"] .part-pill[data-part="Wire"]').count() == 0
+        assert page.locator('section.level[data-level="dmux8way"] .parts b', has_text="Wire").is_visible()
 
         # Click DMux pill -> modal opens directly to DMux
         dmux_pill.click()
